@@ -1,0 +1,1149 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#eff3ef">
+  <title>日常开销账本</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #eff3ef;
+      --white: #fff;
+      --ink: #172c25;
+      --muted: #52665c;
+      --border: #d9e3dc;
+      --field: #fbfcfb;
+      --green: #115c46;
+      --green-hover: #0b4836;
+      --mint: #dff0e6;
+      --lime: #cef096;
+      --danger: #a12e31;
+      --radius: 20px;
+      --shadow: 0 2px 3px #233f2f06, 0 8px 28px #233f2f06;
+      font-family: "Aptos", "Inter", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--page); color: var(--ink); line-height: 1.5; }
+    h1, h2, p { margin: 0; }
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; opacity: .48; }
+    :focus-visible { outline: 3px solid #3f9579; outline-offset: 3px; }
+
+    .shell { width: min(100% - 48px, 1176px); margin-inline: auto; }
+    .topbar { border-bottom: 1px solid var(--border); background: #f9fbf9; }
+    .topbar .shell { min-height: 78px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand h1 { font-size: clamp(1.1rem, 2.6vw, 1.5rem); font-weight: 750; letter-spacing: .015em; }
+    .brand-icon {
+      flex: 0 0 39px;
+      height: 39px;
+      border-radius: 12px;
+      background: #143e32;
+      color: var(--lime);
+      display: grid;
+      place-items: center;
+    }
+    .book-icon { width: 16px; height: 20px; border: 2px solid currentColor; border-radius: 3px; position: relative; }
+    .book-icon::before { content: ""; position: absolute; inset: 3px 3px auto; height: 2px; background: currentColor; box-shadow: 0 4px 0 currentColor, 0 8px 0 currentColor; }
+
+    main.shell { padding-block: 26px 0; }
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1.62fr) minmax(325px, 1fr);
+      grid-template-areas: "review entry" "activity categories";
+      gap: 20px;
+      align-items: start;
+    }
+    .review { grid-area: review; display: grid; grid-template-rows: auto auto 1fr; gap: 14px; min-width: 0; align-self: stretch; }
+    .entry { grid-area: entry; align-self: stretch; }
+    .activity { grid-area: activity; }
+    .categories { grid-area: categories; }
+    .card {
+      min-width: 0;
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 23px;
+    }
+    .card h2 { font-size: 1.125rem; font-weight: 750; }
+    .card-header { display: flex; gap: 12px; justify-content: space-between; align-items: center; margin-bottom: 17px; }
+    .muted { color: var(--muted); }
+    .numeric { font-variant-numeric: tabular-nums lining-nums; }
+    .notice {
+      border: 1px solid #dbc28a;
+      border-radius: 12px;
+      background: #fff9e9;
+      color: #684e1c;
+      padding: 12px 15px;
+      margin-bottom: 14px;
+      font-size: .9375rem;
+    }
+
+    .button {
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 13px;
+      min-height: 42px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--white);
+      font-size: .875rem;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+    .button:hover:not(:disabled) { background: #f1f6f2; border-color: #9eb6a8; }
+    .primary { background: var(--green); border-color: var(--green); color: white; }
+    .primary:hover:not(:disabled) { background: var(--green-hover); border-color: var(--green-hover); }
+    .danger { color: var(--danger); border-color: #edd5d5; }
+    .danger:hover:not(:disabled) { background: #fff2f2; border-color: #d8a7a7; }
+    .quiet { background: transparent; border-color: transparent; }
+    .plus { font-size: 1.12em; line-height: 1; }
+    .period-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .tabs { display: inline-flex; gap: 3px; border: 1px solid var(--border); border-radius: 12px; padding: 3px; background: #e5ede7; }
+    .tab {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      min-width: 48px;
+      min-height: 35px;
+      padding: 5px 10px;
+      font-weight: 650;
+      font-size: .875rem;
+      color: var(--muted);
+    }
+    .tab:hover { color: var(--green); background: #f1f7f2; }
+    .tab[aria-pressed="true"] { color: var(--green); background: white; border-color: #d2dfd6; box-shadow: 0 1px 2px #19362a0f; }
+    .date-controls { display: flex; gap: 5px; align-items: center; }
+    .date-controls .button { min-height: 43px; }
+    .icon-button { width: 42px; padding: 0; flex: 0 0 auto; }
+    .chevron { display: inline-block; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); margin-top: -4px; }
+    .chevron.prev { transform: rotate(135deg); margin: 0 0 0 3px; }
+    .chevron.next { transform: rotate(-45deg); margin: 0 3px 0 0; }
+    #period-label { white-space: normal; line-height: 1.25; }
+    #period-label .chevron { flex: 0 0 auto; }
+    #period-current { padding-inline: 9px; }
+
+    .balance {
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+      padding: 25px 26px 21px;
+      border-radius: var(--radius);
+      background: linear-gradient(112deg, #113b30, #153f33 54%, #205140);
+      color: white;
+      box-shadow: 0 10px 24px #21493220;
+    }
+    .balance::before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      width: 280px;
+      aspect-ratio: 1;
+      top: -138px;
+      right: -32px;
+      border: 1px solid #d7efc050;
+      border-radius: 50%;
+      box-shadow: 0 0 0 30px #badebf0b, 0 0 0 61px #badebf09, 0 0 0 93px #badebf08;
+      pointer-events: none;
+    }
+    .balance h2 { color: #f2fbf1; font-size: 1rem; font-weight: 650; }
+    .balance-value { display: flex; align-items: baseline; gap: 10px; line-height: 1.17; margin: 8px 0 19px; }
+    .balance-currency { color: var(--lime); font-size: 1.0625rem; font-weight: 700; }
+    #grand-total { font-size: clamp(2.5rem, 6vw, 3.625rem); font-weight: 700; letter-spacing: -.045em; min-width: 0; overflow-wrap: anywhere; }
+    #grand-total.long-value { font-size: clamp(1.65rem, 5vw, 2.6rem); }
+    .balance-metrics { border-top: 1px solid #d6eee24d; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding-top: 14px; }
+    .balance-metric { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+    .balance-metric span:first-child { color: #d9eade; font-size: .875rem; }
+    .balance-metric span:last-child { font-size: 1rem; font-weight: 700; }
+
+    .trend { padding-block: 18px 15px; }
+    .trend .card-header { margin-bottom: 9px; }
+    #trend-detail { color: var(--muted); font-size: .875rem; text-align: right; }
+    .trend-bars {
+      --chart-height: 128px;
+      display: grid;
+      grid-template-columns: repeat(var(--slots, 7), minmax(0, 1fr));
+      gap: 6px;
+      min-width: 0;
+      background: repeating-linear-gradient(to top, #e7eee8 0 1px, transparent 1px 25%) top / 100% var(--chart-height) no-repeat;
+    }
+    .chart-point { display: grid; grid-template-rows: var(--chart-height) auto; gap: 6px; min-width: 0; justify-items: center; background: transparent; border: 0; padding: 0; color: var(--muted); border-radius: 6px; }
+    .chart-point .bar-area { display: flex; flex-direction: column; justify-content: flex-end; width: min(67%, 30px); }
+    .chart-point .bar { display: block; width: 100%; min-height: 3px; border-radius: 5px 5px 2px 2px; background: #91c3ad; }
+    .chart-point .bar.zero { background: #dbe8df; }
+    .chart-point:hover .bar, .chart-point:focus-visible .bar, .chart-point[aria-pressed="true"] .bar { background: #197657; }
+    .chart-point:hover, .chart-point[aria-pressed="true"] { color: var(--green); }
+    .chart-label { font-size: .8125rem; white-space: nowrap; }
+
+    .entry {
+      display: flex;
+      flex-direction: column;
+      scroll-margin-top: 14px;
+    }
+    .entry .card-header { border-bottom: 1px solid #e7eee8; padding-bottom: 17px; margin-bottom: 17px; }
+    .entry h2 { display: flex; align-items: center; gap: 10px; }
+    .entry-icon {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--mint);
+      color: var(--green);
+      font-weight: 600;
+      font-size: 1.35rem;
+    }
+    #expense-form { display: flex; flex: 1; flex-direction: column; }
+    .fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 12px; }
+    .full { grid-column: 1 / -1; }
+    .field { min-width: 0; }
+    .field label { display: block; font-size: .875rem; font-weight: 650; margin-bottom: 6px; }
+    .field label span { color: var(--muted); font-weight: 400; margin-inline-start: 5px; }
+    .control {
+      width: 100%;
+      min-width: 0;
+      min-height: 46px;
+      background: var(--field);
+      border: 1px solid #cbd9cf;
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 1rem;
+    }
+    .control::placeholder { color: #667b70; opacity: 1; }
+    .control:focus { background-color: white; border-color: #588270; }
+    .control:focus-visible { outline-offset: 2px; }
+    select.control {
+      appearance: none;
+      padding-right: 33px;
+      background-image: linear-gradient(45deg, transparent 50%, #476157 50%), linear-gradient(135deg, #476157 50%, transparent 50%);
+      background-position: right 17px center, right 12px center;
+      background-size: 5px 5px;
+      background-repeat: no-repeat;
+      text-overflow: ellipsis;
+    }
+    input[type="date"] { -webkit-min-logical-width: 0; }
+    input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+    .amount-wrap { position: relative; }
+    .amount-wrap span { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: .875rem; font-weight: 700; pointer-events: none; }
+    .amount-wrap input { padding-left: 42px; }
+    .form-actions { display: flex; gap: 8px; margin-top: 20px; }
+    .form-actions .primary { flex: 1; min-height: 46px; }
+    .form-status { margin-top: 9px; min-height: 1.4em; color: var(--green); font-size: .875rem; }
+    .form-status.error { color: var(--danger); }
+    .entry-footer { padding-top: 13px; border-top: 1px solid #e7eee8; margin-top: 10px; color: var(--muted); font-size: .875rem; }
+    .storage-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin: 0 7px 2px 0; background: #398465; }
+    .storage-dot.warning { background: #ad741f; }
+
+    .category-list { display: grid; gap: 3px; }
+    .category-row {
+      min-height: 52px;
+      width: 100%;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 5px 9px;
+      align-items: center;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      padding: 5px 7px;
+      background: transparent;
+      text-align: left;
+    }
+    .category-row:hover, .category-row[aria-pressed="true"] { background: #eef6f0; border-color: #dbebe0; }
+    .category-name { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: .875rem; font-weight: 650; }
+    .category-dot { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--category); }
+    .category-amount { font-size: .875rem; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+    .category-track { grid-column: 1 / -1; display: block; height: 4px; width: 100%; background: #edf2ee; border-radius: 4px; overflow: hidden; }
+    .category-fill { display: block; height: 100%; border-radius: 4px; background: var(--category); }
+    .category-share { color: var(--muted); margin-left: 6px; font-size: .8125rem; font-weight: 400; }
+
+    .activity .card-header { flex-wrap: wrap; margin-bottom: 13px; }
+    .activity .control { width: auto; max-width: 100%; min-height: 42px; font-size: .875rem; }
+    .record-summary { color: var(--muted); font-size: .875rem; margin-bottom: 10px; }
+    .day-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; background: #edf4ef; padding: 8px 10px; border-radius: 8px; color: #375449; font-size: .875rem; }
+    .day-heading time { font-weight: 650; }
+    .day-group + .day-group { margin-top: 12px; }
+    .record-list { margin: 0; padding: 0; list-style: none; }
+    .record { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 7px 10px; padding: 9px 4px 9px 9px; min-height: 54px; }
+    .record + .record { border-top: 1px solid #eaf0eb; }
+    .record-text { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+    .record-note { font-size: .875rem; color: var(--muted); }
+    .record-amount { font-size: .9375rem; font-weight: 700; text-align: right; }
+    .record-edit { min-height: 36px; padding: 4px 7px; color: var(--green); }
+    .empty-state { padding: 26px 8px 36px; display: grid; justify-items: center; gap: 12px; color: var(--muted); font-size: .9375rem; text-align: center; }
+    .empty-icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: #edf4ef; color: #578574; }
+    #more-records { margin-top: 12px; width: 100%; }
+    .page-footer { padding: 21px 0 24px; color: var(--muted); font-size: .875rem; text-align: center; }
+
+    dialog {
+      width: min(100% - 32px, 430px);
+      max-height: calc(100% - 32px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--ink);
+      padding: 23px;
+      background: white;
+      box-shadow: 0 20px 80px #0f2d244d;
+    }
+    dialog::backdrop { background: #132d2470; }
+    .dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    dialog h2 { font-size: 1.15rem; }
+    .dialog-heading .icon-button { min-height: 38px; width: 38px; font-size: 1.25rem; }
+    .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+    .dialog-description { color: var(--muted); font-size: .9375rem; }
+    #backup-status { margin-top: 11px; min-height: 1.5em; }
+    #jump-date { margin-top: 5px; }
+    #delete-description { overflow-wrap: anywhere; }
+
+    @media (max-width: 900px) {
+      .workspace { gap: 14px; }
+      .card { padding: 18px; }
+      .shell { width: calc(100% - 32px); }
+    }
+    @media (max-width: 740px) {
+      .workspace { grid-template-columns: minmax(0, 1fr); grid-template-areas: "entry" "review" "categories" "activity"; }
+      .topbar .shell { min-height: 65px; }
+      main.shell { padding-top: 14px; }
+      .entry .card-header { padding-bottom: 11px; margin-bottom: 13px; }
+      .entry-footer { padding-top: 10px; margin-top: 6px; }
+      .fields { gap: 11px 10px; }
+      .form-actions { margin-top: 15px; }
+      .balance { padding: 20px 18px 16px; }
+      .trend-bars { --chart-height: 76px; gap: 3px; }
+      .activity .control { font-size: 1rem; }
+      .category-row { min-height: 47px; }
+    }
+    @media (max-width: 480px) {
+      .shell { width: calc(100% - 24px); }
+      .card { padding-inline: 15px; }
+      .brand { gap: 8px; }
+      .brand-icon { width: 33px; height: 33px; flex-basis: 33px; border-radius: 9px; }
+      .topbar .button { padding-inline: 8px; }
+      .period-bar { gap: 7px; }
+      .date-controls { width: 100%; }
+      #period-label { flex: 1; }
+      #period-current { min-width: 47px; }
+      .chart-label { font-size: .75rem; }
+      .chart-month-unit { display: none; }
+      .record { gap: 7px; }
+      .category-share { margin-left: 4px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true"><span class="book-icon"></span></span>
+        <h1>日常开销账本</h1>
+      </div>
+      <button type="button" class="button" id="open-backup">备份与恢复</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <noscript><p class="notice">请用启用了 JavaScript 的浏览器打开这个账本。</p></noscript>
+    <p id="storage-notice" class="notice" role="status" hidden></p>
+
+    <div class="workspace">
+      <section class="card entry" aria-labelledby="entry-title" id="entry">
+        <div class="card-header">
+          <h2><span class="entry-icon" aria-hidden="true">＋</span><span id="entry-title">记一笔</span></h2>
+          <button type="button" id="cancel-edit" class="button quiet" hidden>取消编辑</button>
+        </div>
+        <form id="expense-form">
+          <div class="fields">
+            <div class="field">
+              <label for="expense-date">日期</label>
+              <input class="control" id="expense-date" type="date" min="0001-01-01" max="9999-12-31" required>
+            </div>
+            <div class="field">
+              <label for="expense-amount">金额</label>
+              <div class="amount-wrap">
+                <span aria-hidden="true">RM</span>
+                <input class="control numeric" id="expense-amount" inputmode="decimal" placeholder="0.00" autocomplete="off" maxlength="24" aria-label="金额（RM）" required>
+              </div>
+            </div>
+            <div class="field full">
+              <label for="expense-category">类别</label>
+              <select class="control" id="expense-category" required>
+                <option value="" disabled selected>选择类别</option>
+              </select>
+            </div>
+            <div class="field full">
+              <label for="expense-note">备注<span>选填</span></label>
+              <input class="control" id="expense-note" placeholder="例如 午餐、停车费" autocomplete="off" maxlength="160">
+            </div>
+          </div>
+          <div class="form-actions">
+            <button class="button primary" id="save-expense" type="submit">添加记录</button>
+            <button class="button danger" id="open-delete" type="button" hidden>删除</button>
+          </div>
+          <p class="form-status" id="form-status" role="status"></p>
+        </form>
+        <p class="entry-footer"><span class="storage-dot" id="storage-dot" aria-hidden="true"></span><span id="storage-label">记录保存在此浏览器</span></p>
+      </section>
+
+      <section class="review" aria-label="开销统计">
+        <div class="period-bar" aria-label="统计期间">
+          <div class="tabs" role="group" aria-label="统计单位">
+            <button class="tab" type="button" data-mode="week" aria-pressed="false">周</button>
+            <button class="tab" type="button" data-mode="month" aria-pressed="true">月</button>
+            <button class="tab" type="button" data-mode="year" aria-pressed="false">年</button>
+          </div>
+          <div class="date-controls">
+            <button type="button" class="button icon-button" id="prior-period" aria-label="上个月" title="上个月"><span class="chevron prev" aria-hidden="true"></span></button>
+            <button type="button" class="button" id="period-label" aria-haspopup="dialog"><span id="period-name"></span><span class="chevron" aria-hidden="true"></span></button>
+            <button type="button" class="button icon-button" id="next-period" aria-label="下个月" title="下个月"><span class="chevron next" aria-hidden="true"></span></button>
+            <button type="button" class="button quiet" id="period-current">本月</button>
+          </div>
+        </div>
+
+        <section class="balance" aria-labelledby="balance-title">
+          <h2 id="balance-title">本月总开销</h2>
+          <p class="balance-value numeric"><span class="balance-currency">RM</span> <span id="grand-total">0.00</span></p>
+          <div class="balance-metrics numeric">
+            <p class="balance-metric"><span>开销笔数</span> <span id="record-count">0</span></p>
+            <p class="balance-metric"><span>有开销的天数</span> <span id="expense-days">0</span></p>
+          </div>
+        </section>
+
+        <section class="card trend" aria-labelledby="trend-title">
+          <div class="card-header">
+            <h2 id="trend-title">开销走势</h2>
+            <p class="numeric" id="trend-detail"></p>
+          </div>
+          <div class="trend-bars" id="trend-bars"></div>
+        </section>
+      </section>
+
+      <section class="card categories" aria-labelledby="categories-title">
+        <div class="card-header">
+          <h2 id="categories-title">分类合计</h2>
+          <span class="muted" style="font-size: .875rem">点选查看明细</span>
+        </div>
+        <div id="category-list" class="category-list"></div>
+      </section>
+
+      <section class="card activity" aria-labelledby="activity-title" id="activity">
+        <div class="card-header">
+          <h2 id="activity-title">开销明细</h2>
+          <select class="control" id="category-filter" aria-label="筛选开销类别">
+            <option value="">全部类别</option>
+          </select>
+        </div>
+        <p class="record-summary numeric" id="record-summary" hidden></p>
+        <div id="record-groups"></div>
+        <button type="button" class="button" id="more-records" hidden>显示更多日期</button>
+      </section>
+    </div>
+
+    <footer class="page-footer">马来西亚时间 · 每周从星期一开始</footer>
+  </main>
+
+  <dialog id="backup-dialog" aria-labelledby="backup-heading">
+    <form method="dialog" class="dialog-heading">
+      <h2 id="backup-heading">备份与恢复</h2>
+      <button type="submit" class="button quiet icon-button" aria-label="关闭">×</button>
+    </form>
+    <p class="dialog-description">导出 JSON 可备份全部记录。导入时会保留现有记录，同一笔记录只会导入一次。</p>
+    <div class="dialog-actions">
+      <button type="button" class="button" id="export-backup">导出备份</button>
+      <button type="button" class="button primary" id="import-backup">导入备份</button>
+      <input type="file" id="backup-file" accept=".json,application/json" hidden>
+    </div>
+    <p class="form-status" id="backup-status" role="status"></p>
+  </dialog>
+
+  <dialog id="jump-dialog" aria-labelledby="jump-heading">
+    <form method="dialog" class="dialog-heading">
+      <h2 id="jump-heading">跳到日期</h2>
+      <button type="submit" class="button quiet icon-button" aria-label="关闭">×</button>
+    </form>
+    <form id="jump-form">
+      <div class="field">
+        <label for="jump-date" id="jump-label">选择该月任意一天</label>
+        <input class="control" id="jump-date" type="date" min="0001-01-01" max="9999-12-31" required>
+      </div>
+      <div class="dialog-actions">
+        <button type="submit" class="button primary">查看</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="delete-dialog" aria-labelledby="delete-heading">
+    <div class="dialog-heading"><h2 id="delete-heading">删除这笔开销？</h2></div>
+    <p class="dialog-description" id="delete-description"></p>
+    <form method="dialog" class="dialog-actions">
+      <button type="submit" class="button" value="cancel" autofocus>取消</button>
+      <button type="submit" class="button danger" value="delete">确认删除</button>
+    </form>
+  </dialog>
+
+  <template id="empty-template">
+    <div class="empty-state">
+      <span class="empty-icon" aria-hidden="true"><span class="book-icon"></span></span>
+      <p></p>
+    </div>
+  </template>
+
+  <script>
+    "use strict";
+
+    const categories = [
+      { id: "transport", label: "Transport", chinese: "交通", color: "#218168" },
+      { id: "groceries", label: "Groceries", chinese: "食材杂货", color: "#65913c" },
+      { id: "dine-out", label: "Dine Out", chinese: "外食", color: "#c46a47" },
+      { id: "necessity", label: "Necessity", chinese: "生活必需", color: "#577ab4" },
+      { id: "self-care", label: "Self Care", chinese: "个人护理", color: "#a25c89" },
+      { id: "fun-luxury", label: "Fun & Luxury", chinese: "娱乐与享受", color: "#ab761e" },
+      { id: "spiritual", label: "Spiritual", chinese: "宗教与心灵", color: "#775eb1" },
+      { id: "goodwill", label: "Goodwill", chinese: "人情与捐赠", color: "#367d86" },
+      { id: "self-learning", label: "Self Learning", chinese: "自我学习", color: "#5166a5" }
+    ];
+    const categoryById = new Map(categories.map(category => [category.id, category]));
+    const modeLabels = {
+      week: { unit: "周", prior: "上一周", next: "下一周", chart: "按天汇总" },
+      month: { unit: "月", prior: "上个月", next: "下个月", chart: "按周汇总" },
+      year: { unit: "年", prior: "上一年", next: "下一年", chart: "按月汇总" }
+    };
+    const weekday = ["日", "一", "二", "三", "四", "五", "六"];
+    const storageKey = "my-expense-ledger.v1";
+    const integer = new Intl.NumberFormat("en-MY", { maximumFractionDigits: 0 });
+    const malaysiaDate = new Intl.DateTimeFormat("en", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" });
+    const byId = id => document.getElementById(id);
+
+    const form = byId("expense-form");
+    const dateInput = byId("expense-date");
+    const amountInput = byId("expense-amount");
+    const categoryInput = byId("expense-category");
+    const noteInput = byId("expense-note");
+    const saveButton = byId("save-expense");
+    const categoryFilter = byId("category-filter");
+    const formStatus = byId("form-status");
+    const backupStatus = byId("backup-status");
+    const backupFile = byId("backup-file");
+    const backupDialog = byId("backup-dialog");
+    const jumpDialog = byId("jump-dialog");
+    const deleteDialog = byId("delete-dialog");
+
+    let storageWarning = "";
+    let records = [];
+    let mode = "month";
+    let anchor = asDate(today());
+    let editingId = null;
+    let visibleDays = 14;
+
+    function today() {
+      const parts = Object.fromEntries(malaysiaDate.formatToParts().map(part => [part.type, part.value]));
+      return parts.year + "-" + parts.month + "-" + parts.day;
+    }
+
+    function asDate(key) {
+      return new Date(key + "T00:00:00Z");
+    }
+
+    function makeDate(year, month, day = 1) {
+      const date = new Date(0);
+      date.setUTCFullYear(year, month, day);
+      return date;
+    }
+
+    function dateKey(date) {
+      const year = String(date.getUTCFullYear()).padStart(4, "0");
+      const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+      const day = String(date.getUTCDate()).padStart(2, "0");
+      return year + "-" + month + "-" + day;
+    }
+
+    function validDay(key) {
+      return typeof key === "string" && /^\d{4}-\d{2}-\d{2}$/.test(key) &&
+        key >= "0001-01-01" && dateKey(asDate(key)) === key;
+    }
+
+    function plusDays(date, days) {
+      return makeDate(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + days);
+    }
+
+    function monthName(date) {
+      return (date.getUTCMonth() + 1) + "月";
+    }
+
+    function fullDate(date) {
+      return date.getUTCFullYear() + "年" + monthName(date) + date.getUTCDate() + "日";
+    }
+
+    function briefDate(date) {
+      return (date.getUTCMonth() + 1) + "/" + date.getUTCDate();
+    }
+
+    function periodFor(date, unit) {
+      const year = date.getUTCFullYear();
+      const month = date.getUTCMonth();
+      if (unit === "year") return { start: makeDate(year, 0), end: makeDate(year + 1, 0) };
+      if (unit === "month") return { start: makeDate(year, month), end: makeDate(year, month + 1) };
+      const daysSinceMonday = (date.getUTCDay() + 6) % 7;
+      const start = plusDays(date, -daysSinceMonday);
+      return { start, end: plusDays(start, 7) };
+    }
+
+    function shiftAnchor(direction) {
+      if (mode === "week") return plusDays(anchor, direction * 7);
+      const step = mode === "year" ? direction * 12 : direction;
+      const year = anchor.getUTCFullYear();
+      const month = anchor.getUTCMonth() + step;
+      const lastDay = makeDate(year, month + 1, 0).getUTCDate();
+      return makeDate(year, month, Math.min(anchor.getUTCDate(), lastDay));
+    }
+
+    function contains(period, date) {
+      return date >= period.start && date < period.end;
+    }
+
+    function periodName(period) {
+      const year = period.start.getUTCFullYear();
+      if (mode === "year") return year + "年";
+      if (mode === "month") return year + "年" + monthName(period.start);
+      const end = plusDays(period.end, -1);
+      const startLabel = year + "年 " + briefDate(period.start);
+      const endLabel = end.getUTCFullYear() === year ? briefDate(end) : end.getUTCFullYear() + "年 " + briefDate(end);
+      return startLabel + " – " + endLabel;
+    }
+
+    function formatted(cents) {
+      const remainder = cents % 100;
+      return integer.format((cents - remainder) / 100) + "." + String(remainder).padStart(2, "0");
+    }
+
+    function money(cents) {
+      return "RM " + formatted(cents);
+    }
+
+    function readAmount(value) {
+      const text = value.trim();
+      if (!/^(?:(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{0,2})?|\.\d{1,2})$/.test(text)) return null;
+      const [whole, fraction = ""] = text.replaceAll(",", "").split(".");
+      const cents = Number(whole + fraction.padEnd(2, "0"));
+      return Number.isSafeInteger(cents) && cents > 0 ? cents : null;
+    }
+
+    function sum(book) {
+      return book.reduce((total, record) => total + record.cents, 0);
+    }
+
+    function payload(book) {
+      return { version: 1, currency: "MYR", records: book };
+    }
+
+    function verifyPayload(data) {
+      if (!data || data.version !== 1 || data.currency !== "MYR" || !Array.isArray(data.records)) {
+        throw new Error("请选择从此账本导出的 JSON 备份。");
+      }
+      const seen = new Set();
+      const verified = data.records.map(record => {
+        if (!record || typeof record.id !== "string" || !record.id || record.id.length > 100 ||
+          seen.has(record.id) || !validDay(record.date) || !categoryById.has(record.category) ||
+          !Number.isSafeInteger(record.cents) || record.cents < 1 ||
+          typeof record.note !== "string" || record.note.length > 160) {
+          throw new Error("备份中有无效的记录。请使用原始备份文件。");
+        }
+        const { id, date, category, cents, note } = record;
+        seen.add(id);
+        return { id, date, category, cents, note };
+      });
+      if (!Number.isSafeInteger(sum(verified))) throw new Error("金额总和超出账本可处理的范围。");
+      return verified;
+    }
+
+    function readStored() {
+      const raw = localStorage.getItem(storageKey);
+      return raw === null ? [] : verifyPayload(JSON.parse(raw));
+    }
+
+    function updateStorageStatus() {
+      byId("storage-notice").hidden = !storageWarning;
+      byId("storage-notice").textContent = storageWarning;
+      byId("storage-dot").classList.toggle("warning", Boolean(storageWarning));
+      byId("storage-label").textContent = storageWarning ? "新增改动只保留在当前页面" : "记录保存在此浏览器";
+    }
+
+    function warnStorage() {
+      storageWarning = "此浏览器暂时无法自动保存记录。请在关闭或刷新页面前导出备份。";
+      updateStorageStatus();
+    }
+
+    async function changeRecords(update) {
+      const apply = () => {
+        if (!storageWarning) {
+          try { records = readStored(); }
+          catch { warnStorage(); }
+        }
+
+        const result = update(records);
+        if (!Number.isSafeInteger(sum(result.records))) throw new Error("金额总和超出账本可处理的范围。");
+        if (!storageWarning) {
+          try { localStorage.setItem(storageKey, JSON.stringify(payload(result.records))); }
+          catch { warnStorage(); }
+        }
+        records = result.records;
+        return result;
+      };
+
+      if (!storageWarning && navigator.locks) {
+        let started = false;
+        try {
+          return await navigator.locks.request(storageKey, () => {
+            started = true;
+            return apply();
+          });
+        } catch (error) {
+          if (started) throw error;
+        }
+      }
+      return apply();
+    }
+
+    function newId() {
+      if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+      return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+    }
+
+    function element(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    function setStatus(node, text, error = false) {
+      node.classList.toggle("error", error);
+      node.textContent = text;
+    }
+
+    function groupedRecords(book, period) {
+      const byDay = new Map();
+      const byCategory = new Map();
+      let total = 0;
+      let count = 0;
+      for (const record of book) {
+        if (!contains(period, asDate(record.date))) continue;
+        if (!byDay.has(record.date)) byDay.set(record.date, []);
+        byDay.get(record.date).push(record);
+        byCategory.set(record.category, (byCategory.get(record.category) || 0) + record.cents);
+        total += record.cents;
+        count += 1;
+      }
+      return { byDay, byCategory, total, count };
+    }
+
+    function chartSlots(period, unit) {
+      const slots = [];
+      let start = period.start;
+      while (start < period.end) {
+        let end;
+        let label;
+        let description;
+        if (unit === "year") {
+          end = makeDate(start.getUTCFullYear(), start.getUTCMonth() + 1);
+          label = String(start.getUTCMonth() + 1);
+          description = label + "月";
+        } else if (unit === "month") {
+          const startWeek = periodFor(start, "week");
+          end = startWeek.end < period.end ? startWeek.end : period.end;
+          const lastDay = plusDays(end, -1).getUTCDate();
+          const firstDay = start.getUTCDate();
+          label = firstDay === lastDay ? firstDay + "日" : firstDay + "–" + lastDay + "日";
+          description = monthName(start) + label;
+        } else {
+          end = plusDays(start, 1);
+          label = "周" + weekday[start.getUTCDay()];
+          description = briefDate(start) + " " + label;
+        }
+        slots.push({ start, end, label, description, cents: 0 });
+        start = end;
+      }
+      return slots;
+    }
+
+    function renderChart(period, byDay) {
+      const chart = byId("trend-bars");
+      const detail = byId("trend-detail");
+      const slots = chartSlots(period, mode);
+      for (const [key, book] of byDay) {
+        slots.find(slot => contains(slot, asDate(key))).cents += sum(book);
+      }
+      const maximum = Math.max(1, ...slots.map(slot => slot.cents));
+      detail.textContent = modeLabels[mode].chart;
+      chart.style.setProperty("--slots", slots.length);
+      chart.replaceChildren();
+      let selected = null;
+      for (const slot of slots) {
+        const point = element("button", "chart-point");
+        point.type = "button";
+        const description = slot.description + " · " + money(slot.cents);
+        point.setAttribute("aria-label", description);
+        point.setAttribute("aria-pressed", "false");
+        const area = element("span", "bar-area");
+        const bar = element("span", slot.cents > 0 ? "bar" : "bar zero");
+        bar.style.height = (slot.cents / maximum * 100) + "%";
+        area.append(bar);
+        const tick = element("span", "chart-label", slot.label);
+        if (mode === "year") tick.append(element("span", "chart-month-unit", "月"));
+        point.append(area, tick);
+        const showAmount = () => { detail.textContent = description; };
+        point.addEventListener("mouseenter", showAmount);
+        point.addEventListener("focus", showAmount);
+        point.addEventListener("click", () => {
+          selected?.point.setAttribute("aria-pressed", "false");
+          selected = { point, description };
+          point.setAttribute("aria-pressed", "true");
+          showAmount();
+        });
+        chart.append(point);
+      }
+      chart.onmouseleave = () => {
+        detail.textContent = selected ? selected.description : modeLabels[mode].chart;
+      };
+    }
+
+    function renderCategories(summary) {
+      const rows = categories.map(category => {
+        const cents = summary.byCategory.get(category.id) || 0;
+        const share = summary.total ? cents / summary.total * 100 : 0;
+        const row = element("button", "category-row");
+        row.type = "button";
+        row.style.setProperty("--category", category.color);
+        row.setAttribute("aria-pressed", String(categoryFilter.value === category.id));
+        const name = element("span", "category-name");
+        const dot = element("span", "category-dot");
+        dot.setAttribute("aria-hidden", "true");
+        name.append(dot, element("span", "", category.label));
+        const amount = element("span", "category-amount numeric", money(cents));
+        const percent = share > 0 && share < 1 ? "<1%" : Math.round(share) + "%";
+        row.setAttribute("aria-label", category.label + "，" + money(cents) + "，" + percent);
+        amount.append(element("span", "category-share", percent));
+        const track = element("span", "category-track");
+        track.setAttribute("aria-hidden", "true");
+        const fill = element("span", "category-fill");
+        fill.style.width = share + "%";
+        track.append(fill);
+        row.append(name, amount, track);
+        row.addEventListener("click", () => {
+          categoryFilter.value = categoryFilter.value === category.id ? "" : category.id;
+          visibleDays = 14;
+          renderCategories(summary);
+          renderActivity(summary);
+          categoryFilter.focus({ preventScroll: true });
+          if (matchMedia("(max-width: 740px)").matches) byId("activity").scrollIntoView({ block: "start" });
+        });
+        return row;
+      });
+      byId("category-list").replaceChildren(...rows);
+    }
+
+    function makeRecordRow(record) {
+      const category = categoryById.get(record.category);
+      const row = element("li", "record");
+      const text = element("div", "record-text");
+      const name = element("span", "category-name");
+      const dot = element("span", "category-dot");
+      dot.style.setProperty("--category", category.color);
+      dot.setAttribute("aria-hidden", "true");
+      name.append(dot, element("span", "", category.label));
+      text.append(name);
+      if (record.note) text.append(element("span", "record-note", record.note));
+      const edit = element("button", "button quiet record-edit", "编辑");
+      edit.type = "button";
+      edit.setAttribute("aria-label", "编辑 " + (record.note || category.label) + " " + money(record.cents));
+      edit.addEventListener("click", () => editRecord(record));
+      row.append(text, element("span", "record-amount numeric", money(record.cents)), edit);
+      return row;
+    }
+
+    function renderActivity(summary) {
+      const selected = categoryFilter.value;
+      const groups = Array.from(summary.byDay, ([key, book]) => ({
+        key, book: selected ? book.filter(record => record.category === selected) : book
+      })).filter(group => group.book.length > 0).sort((a, b) => b.key.localeCompare(a.key));
+      const destination = byId("record-groups");
+      const recordSummary = byId("record-summary");
+      const more = byId("more-records");
+      recordSummary.hidden = !selected || groups.length === 0;
+      if (selected && groups.length > 0) {
+        const matching = groups.reduce((count, group) => count + group.book.length, 0);
+        recordSummary.textContent = matching + " 笔 · " + money(summary.byCategory.get(selected));
+      }
+
+      destination.replaceChildren();
+      more.hidden = groups.length <= visibleDays;
+      if (groups.length === 0) {
+        const empty = byId("empty-template").content.cloneNode(true);
+        empty.querySelector("p").textContent = selected ? "这段时间没有这个类别的开销。" : "这段时间还没有开销记录。";
+        destination.append(empty);
+        return;
+      }
+
+      for (const { key, book } of groups.slice(0, visibleDays)) {
+        const date = asDate(key);
+        const group = element("div", "day-group");
+        const heading = element("div", "day-heading numeric");
+        const time = element("time", "", fullDate(date) + " · 周" + weekday[date.getUTCDay()]);
+        time.dateTime = key;
+        heading.append(time, element("span", "", money(sum(book))));
+        const list = element("ul", "record-list");
+        for (const record of book.slice().reverse()) list.append(makeRecordRow(record));
+        group.append(heading, list);
+        destination.append(group);
+      }
+
+      more.onclick = () => {
+        visibleDays += 14;
+        renderActivity(summary);
+      };
+    }
+
+    function render() {
+      const period = periodFor(anchor, mode);
+      const labels = modeLabels[mode];
+      const current = contains(period, asDate(today()));
+      const summary = groupedRecords(records, period);
+      for (const tab of document.querySelectorAll("[data-mode]")) tab.setAttribute("aria-pressed", String(tab.dataset.mode === mode));
+      byId("period-name").textContent = periodName(period);
+      byId("period-current").textContent = "本" + labels.unit;
+      byId("period-current").disabled = current;
+      for (const [id, label, direction] of [["prior-period", labels.prior, -1], ["next-period", labels.next, 1]]) {
+        const button = byId(id);
+        button.setAttribute("aria-label", label);
+        button.title = label;
+        button.disabled = !validDay(dateKey(shiftAnchor(direction)));
+      }
+
+      byId("balance-title").textContent = (current ? "本" : "该") + labels.unit + "总开销";
+      const grandTotal = formatted(summary.total);
+      byId("grand-total").textContent = grandTotal;
+      byId("grand-total").classList.toggle("long-value", grandTotal.length > 12);
+      byId("record-count").textContent = integer.format(summary.count);
+      byId("expense-days").textContent = integer.format(summary.byDay.size);
+      renderChart(period, summary.byDay);
+      renderCategories(summary);
+      renderActivity(summary);
+    }
+
+    function showPeriod(date, clearFilter = true) {
+      anchor = date;
+      if (clearFilter) categoryFilter.value = "";
+      visibleDays = 14;
+      render();
+    }
+
+    function resetForm(date = today()) {
+      editingId = null;
+      dateInput.value = date;
+      amountInput.value = "";
+      amountInput.setCustomValidity("");
+      categoryInput.value = "";
+      noteInput.value = "";
+      byId("entry-title").textContent = "记一笔";
+      saveButton.textContent = "添加记录";
+      byId("cancel-edit").hidden = true;
+      byId("open-delete").hidden = true;
+    }
+
+    function editRecord(record) {
+      editingId = record.id;
+      dateInput.value = record.date;
+      amountInput.value = formatted(record.cents).replaceAll(",", "");
+      amountInput.setCustomValidity("");
+      categoryInput.value = record.category;
+      noteInput.value = record.note;
+      byId("entry-title").textContent = "编辑开销";
+      saveButton.textContent = "保存修改";
+      byId("cancel-edit").hidden = false;
+      byId("open-delete").hidden = false;
+      setStatus(formStatus, "");
+      byId("entry").scrollIntoView({ block: "start" });
+      amountInput.focus({ preventScroll: true });
+    }
+
+    for (const category of categories) {
+      categoryInput.add(new Option(category.label + " · " + category.chinese, category.id));
+      categoryFilter.add(new Option(category.label, category.id));
+    }
+
+    try { records = readStored(); }
+    catch { warnStorage(); }
+    dateInput.value = today();
+    render();
+
+    window.addEventListener("storage", event => {
+      if (storageWarning || (event.key !== storageKey && event.key !== null)) return;
+      try {
+        records = readStored();
+        if (editingId && !records.some(record => record.id === editingId)) {
+          resetForm();
+          setStatus(formStatus, "这笔开销已在另一个页面删除。");
+        }
+        render();
+      } catch { warnStorage(); }
+    });
+
+    amountInput.addEventListener("input", () => {
+      amountInput.setCustomValidity("");
+      setStatus(formStatus, "");
+    });
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (saveButton.disabled) return;
+      const cents = readAmount(amountInput.value);
+      if (cents === null) {
+        amountInput.setCustomValidity("请输入大于 RM 0 的金额，最多两位小数。");
+        amountInput.reportValidity();
+        setStatus(formStatus, amountInput.validationMessage, true);
+        return;
+      }
+
+      const id = editingId;
+      const record = { id: id || newId(), date: dateInput.value, cents, category: categoryInput.value, note: noteInput.value.trim() };
+      if (!validDay(record.date) || !categoryById.has(record.category)) {
+        setStatus(formStatus, "请检查日期和类别。", true);
+        return;
+      }
+
+      saveButton.disabled = true;
+      try {
+        await changeRecords(book => {
+          if (id && !book.some(item => item.id === id)) throw new Error("找不到这笔开销。请重新查看明细。");
+          const updated = id ? book.map(item => item.id === id ? record : item) : [...book, record];
+          return { records: updated };
+        });
+        showPeriod(asDate(record.date));
+        resetForm(id ? today() : record.date);
+        const action = id ? "已更新 " : "已添加 ";
+        setStatus(formStatus, action + money(cents) + (storageWarning ? "（仅本次打开）" : ""));
+      } catch (error) {
+        render();
+        setStatus(formStatus, error.message, true);
+      } finally {
+        saveButton.disabled = false;
+      }
+    });
+
+    byId("cancel-edit").addEventListener("click", () => {
+      resetForm();
+      setStatus(formStatus, "");
+    });
+
+    byId("open-delete").addEventListener("click", () => {
+      const record = records.find(item => item.id === editingId);
+      if (!record) return;
+      byId("delete-description").textContent = fullDate(asDate(record.date)) + " · " + categoryById.get(record.category).label + " · " + money(record.cents);
+      deleteDialog.returnValue = "";
+      deleteDialog.showModal();
+    });
+
+    deleteDialog.addEventListener("close", async () => {
+      if (deleteDialog.returnValue !== "delete" || !editingId) return;
+      const id = editingId;
+      try {
+        await changeRecords(book => ({ records: book.filter(record => record.id !== id) }));
+        resetForm();
+        setStatus(formStatus, "已删除这笔开销。");
+        render();
+      } catch (error) { setStatus(formStatus, error.message, true); }
+    });
+
+    for (const tab of document.querySelectorAll("[data-mode]")) {
+      tab.addEventListener("click", () => {
+        mode = tab.dataset.mode;
+        showPeriod(anchor, false);
+      });
+    }
+
+    categoryFilter.addEventListener("change", () => {
+      visibleDays = 14;
+      const summary = groupedRecords(records, periodFor(anchor, mode));
+      renderCategories(summary);
+      renderActivity(summary);
+    });
+    byId("prior-period").addEventListener("click", () => showPeriod(shiftAnchor(-1), false));
+    byId("next-period").addEventListener("click", () => showPeriod(shiftAnchor(1), false));
+    byId("period-current").addEventListener("click", () => showPeriod(asDate(today()), false));
+    byId("period-label").addEventListener("click", () => {
+      byId("jump-date").value = dateKey(anchor);
+      byId("jump-label").textContent = "选择该" + modeLabels[mode].unit + "任意一天";
+      jumpDialog.showModal();
+    });
+
+    byId("jump-form").addEventListener("submit", event => {
+      event.preventDefault();
+      const key = byId("jump-date").value;
+      if (!validDay(key)) return;
+      showPeriod(asDate(key), false);
+      jumpDialog.close();
+    });
+
+    byId("open-backup").addEventListener("click", () => {
+      setStatus(backupStatus, "");
+      backupDialog.showModal();
+    });
+
+    byId("export-backup").addEventListener("click", () => {
+      const source = new Blob([JSON.stringify(payload(records), null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(source);
+      const link = element("a");
+      link.href = url;
+      link.download = "Expense_Backup_" + today() + ".json";
+      backupDialog.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setStatus(backupStatus, "已导出 " + records.length + " 笔记录。");
+    });
+
+    byId("import-backup").addEventListener("click", () => backupFile.click());
+    backupFile.addEventListener("change", async () => {
+      const file = backupFile.files[0];
+      backupFile.value = "";
+      if (!file) return;
+
+      const importButton = byId("import-backup");
+      importButton.disabled = true;
+      setStatus(backupStatus, "正在读取备份…");
+      try {
+        let data;
+        try { data = JSON.parse(await file.text()); }
+        catch { throw new Error("无法读取这个 JSON 文件。请选择账本备份。"); }
+        const imported = verifyPayload(data);
+        const result = await changeRecords(book => {
+          const existing = new Set(book.map(record => record.id));
+          const added = imported.filter(record => !existing.has(record.id));
+          return { records: [...book, ...added], added };
+        });
+
+        if (result.added.length > 0) {
+          const mostRecent = result.added.reduce((latest, record) => record.date > latest ? record.date : latest, "");
+          setStatus(formStatus, "");
+          showPeriod(asDate(mostRecent));
+        } else {
+          render();
+        }
+
+        const addedCount = result.added.length;
+        setStatus(backupStatus, "已导入 " + addedCount + " 笔，跳过 " + (imported.length - addedCount) + " 笔重复记录。");
+      } catch (error) {
+        setStatus(backupStatus, error.message, true);
+      } finally {
+        importButton.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
