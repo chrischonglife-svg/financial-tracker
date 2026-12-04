@@ -6,7 +6,7 @@
   <meta name="google" content="notranslate">
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#eff3ef">
-  <title>Daily Expense Tracker</title>
+  <title>Daily Expense Tracker · Supabase</title>
   <style>
     :root {
       color-scheme: light;
@@ -38,6 +38,7 @@
     .shell { width: min(100% - 48px, 1176px); margin-inline: auto; }
     .topbar { border-bottom: 1px solid var(--border); background: #f9fbf9; }
     .topbar .shell { min-height: 78px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .topbar-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
     .brand { display: flex; align-items: center; gap: 12px; }
     .brand h1 { font-size: clamp(1.1rem, 2.6vw, 1.5rem); font-weight: 750; letter-spacing: .015em; }
     .brand-icon {
@@ -300,6 +301,8 @@
     .dialog-heading .icon-button { min-height: 38px; width: 38px; font-size: 1.25rem; }
     .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
     .dialog-description { color: var(--muted); font-size: .9375rem; }
+    .cloud-fields { display: grid; gap: 11px; margin-top: 12px; }
+    #cloud-account, #cloud-status { overflow-wrap: anywhere; }
     #backup-status { margin-top: 11px; min-height: 1.5em; }
     #jump-date { margin-top: 5px; }
     #delete-description { overflow-wrap: anywhere; }
@@ -347,7 +350,10 @@
         <span class="brand-icon" aria-hidden="true"><span class="book-icon"></span></span>
         <h1>Expense Tracker</h1>
       </div>
-      <button type="button" class="button" id="open-backup">Backup</button>
+      <div class="topbar-actions">
+        <button type="button" class="button" id="open-cloud">Connect</button>
+        <button type="button" class="button" id="open-backup" disabled>Backup</button>
+      </div>
     </div>
   </header>
 
@@ -386,12 +392,12 @@
             </div>
           </div>
           <div class="form-actions">
-            <button class="button primary" id="save-expense" type="submit">Save expense</button>
+            <button class="button primary" id="save-expense" type="submit" disabled>Save expense</button>
             <button class="button danger" id="open-delete" type="button" hidden>Delete</button>
           </div>
           <p class="form-status" id="form-status" role="status"></p>
         </form>
-        <p class="entry-footer"><span class="storage-dot" id="storage-dot" aria-hidden="true"></span><span id="storage-label">Saved in this browser</span></p>
+        <p class="entry-footer"><span class="storage-dot warning" id="storage-dot" aria-hidden="true"></span><span id="storage-label">Connect to Supabase to save expenses</span></p>
       </section>
 
       <section class="review" aria-label="Spending summary">
@@ -451,6 +457,35 @@
     <footer class="page-footer">Malaysia time · Weeks start on Monday</footer>
   </main>
 
+  <dialog id="cloud-dialog" aria-labelledby="cloud-heading">
+    <form method="dialog" class="dialog-heading">
+      <h2 id="cloud-heading">Cloud sync</h2>
+      <button type="submit" class="button quiet icon-button" aria-label="Close">×</button>
+    </form>
+    <form id="cloud-form">
+      <p class="dialog-description">Sign in with the email and password you set up in Supabase Authentication.</p>
+      <div class="cloud-fields">
+        <div class="field">
+          <label for="cloud-email">Email</label>
+          <input class="control" id="cloud-email" type="email" autocomplete="username" required>
+        </div>
+        <div class="field">
+          <label for="cloud-password">Password</label>
+          <input class="control" id="cloud-password" type="password" autocomplete="current-password" required>
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button type="submit" class="button primary" id="cloud-sign-in">Sign in</button>
+      </div>
+    </form>
+    <p class="dialog-description" id="cloud-account" hidden></p>
+    <div class="dialog-actions" id="cloud-account-actions" hidden>
+      <button type="button" class="button" id="cloud-sync">Sync now</button>
+      <button type="button" class="button" id="cloud-sign-out">Sign out</button>
+    </div>
+    <p class="form-status" id="cloud-status" role="status"></p>
+  </dialog>
+
   <dialog id="backup-dialog" aria-labelledby="backup-heading">
     <form method="dialog" class="dialog-heading">
       <h2 id="backup-heading">Backup &amp; restore</h2>
@@ -497,6 +532,7 @@
     </div>
   </template>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
   <script>
     "use strict";
 
@@ -517,7 +553,10 @@
       month: { total: "Monthly total", chart: "By week" },
       year: { total: "Yearly total", chart: "By month" }
     };
-    const storageKey = "my-expense-ledger.v1";
+    const projectUrl = "https://famawgwpbrpfkkegutll.supabase.co";
+    const publishableKey = "sb_publishable_7d9i9JtztPbm9KAr9SFJbQ_dVGZqD7C";
+    const cloudTable = "expense_tracker_entries";
+    const cloudColumns = "id,expense_date,category,cents,note,row_version";
     const integer = new Intl.NumberFormat("en-MY", { maximumFractionDigits: 0 });
     const malaysiaDate = new Intl.DateTimeFormat("en", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" });
     const calendarDate = options => new Intl.DateTimeFormat("en-MY", { timeZone: "UTC", ...options });
@@ -541,13 +580,22 @@
     const backupDialog = byId("backup-dialog");
     const jumpDialog = byId("jump-dialog");
     const deleteDialog = byId("delete-dialog");
+    const cloudDialog = byId("cloud-dialog");
+    const cloudForm = byId("cloud-form");
+    const cloudStatus = byId("cloud-status");
 
-    let storageWarning = "";
     let records = [];
     let mode = "month";
     let anchor = asDate(today());
-    let editingId = null;
+    let editingRecord = null;
+    let pendingNewId = null;
     let visibleDays = 14;
+    let cloudClient = null;
+    let account = null;
+    let loaded = false;
+    let busy = false;
+    let pendingSync = null;
+    let cloudQueue = Promise.resolve();
 
     function today() {
       const parts = Object.fromEntries(malaysiaDate.formatToParts().map(part => [part.type, part.value]));
@@ -646,7 +694,11 @@
     }
 
     function payload(book) {
-      return { version: 1, currency: "MYR", records: book };
+      return {
+        version: 1,
+        currency: "MYR",
+        records: book.map(({ id, date, category, cents, note }) => ({ id, date, category, cents, note }))
+      };
     }
 
     function verifyPayload(data) {
@@ -669,52 +721,173 @@
       return verified;
     }
 
-    function readStored() {
-      const raw = localStorage.getItem(storageKey);
-      return raw === null ? [] : verifyPayload(JSON.parse(raw));
+    function showCloudStatus(label, error = "") {
+      byId("storage-label").textContent = label;
+      byId("storage-dot").classList.toggle("warning", !loaded || Boolean(error));
+      const notice = byId("storage-notice");
+      notice.hidden = !error;
+      notice.textContent = error;
     }
 
-    function updateStorageStatus() {
-      byId("storage-notice").hidden = !storageWarning;
-      byId("storage-notice").textContent = storageWarning;
-      byId("storage-dot").classList.toggle("warning", Boolean(storageWarning));
-      byId("storage-label").textContent = storageWarning ? "Changes are kept for this session" : "Saved in this browser";
+    function updateCloudControls() {
+      byId("open-cloud").textContent = account ? "Cloud" : "Connect";
+      byId("open-backup").disabled = !loaded || busy;
+      saveButton.disabled = !loaded || busy;
+      byId("cloud-sync").disabled = !account || busy;
+      byId("cloud-sign-out").disabled = !account || busy;
+      cloudForm.hidden = Boolean(account);
+      byId("cloud-account-actions").hidden = !account;
+      const accountLabel = byId("cloud-account");
+      accountLabel.hidden = !account;
+      accountLabel.textContent = account ? "Signed in as " + account.email : "";
     }
 
-    function warnStorage() {
-      storageWarning = "This browser could not save your expenses. Export a backup before closing or refreshing the page.";
-      updateStorageStatus();
+    function setCloudAccount(client, user) {
+      if (client !== cloudClient || (account?.id ?? null) === (user?.id ?? null)) return;
+      account = user ? { client, id: user.id, email: user.email } : null;
+      loaded = false;
+      records = [];
+      if (deleteDialog.open) deleteDialog.close("cancel");
+      if (backupDialog.open) backupDialog.close();
+      resetForm();
+      setStatus(formStatus, "");
+      setStatus(cloudStatus, "");
+      showPeriod(asDate(today()));
+      updateCloudControls();
+      showCloudStatus(account ? "Loading cloud expenses…" : "Connect to Supabase to save expenses");
+      if (account) setTimeout(syncCloud, 0);
     }
 
-    async function changeRecords(update) {
-      const apply = () => {
-        if (!storageWarning) {
-          try { records = readStored(); }
-          catch { warnStorage(); }
-        }
+    function connectProject() {
+      if (cloudClient) return cloudClient;
+      if (!globalThis.supabase?.createClient) throw new Error("The Supabase library could not load. Reload the tracker with an internet connection.");
 
-        const result = update(records);
-        if (!Number.isSafeInteger(sum(result.records))) throw new Error("The total exceeds the tracker’s supported range.");
-        if (!storageWarning) {
-          try { localStorage.setItem(storageKey, JSON.stringify(payload(result.records))); }
-          catch { warnStorage(); }
-        }
-        records = result.records;
+      const client = globalThis.supabase.createClient(projectUrl, publishableKey, {
+        auth: { detectSessionInUrl: false }
+      });
+      cloudClient = client;
+      client.auth.onAuthStateChange((_event, session) => {
+        setCloudAccount(client, session?.user ?? null);
+      });
+      return client;
+    }
+
+    function requireAccount(connection) {
+      if (!connection || connection !== account) throw new Error("Sign in to your tracker account and try again.");
+    }
+
+    function useCloud(connection, operation) {
+      const work = cloudQueue.then(async () => {
+        requireAccount(connection);
+        const result = await operation(connection.client, connection.id);
+        requireAccount(connection);
         return result;
-      };
+      });
+      cloudQueue = work.catch(() => {});
+      return work;
+    }
 
-      if (!storageWarning && navigator.locks) {
-        let started = false;
-        try {
-          return await navigator.locks.request(storageKey, () => {
-            started = true;
-            return apply();
-          });
-        } catch (error) {
-          if (started) throw error;
-        }
+    function cloudRow(record, ownerId) {
+      return {
+        owner_id: ownerId,
+        id: record.id,
+        expense_date: record.date,
+        category: record.category,
+        cents: record.cents,
+        note: record.note
+      };
+    }
+
+    function fromCloud(row) {
+      return {
+        id: row.id,
+        date: row.expense_date,
+        category: row.category,
+        cents: row.cents,
+        note: row.note,
+        rowVersion: row.row_version
+      };
+    }
+
+    async function readCloudRecords(client, ownerId) {
+      const result = [];
+      let lastId;
+      while (true) {
+        let query = client.from(cloudTable).select(cloudColumns).eq("owner_id", ownerId).order("id").limit(500);
+        if (lastId !== undefined) query = query.gt("id", lastId);
+        const { data, error } = await query;
+        if (error) throw error;
+        if (!data.length) break;
+        result.push(...data.map(fromCloud));
+        lastId = data[data.length - 1].id;
       }
-      return apply();
+      verifyPayload(payload(result));
+      return result;
+    }
+
+    function syncCloud() {
+      const connection = account;
+      if (!connection) return Promise.resolve(false);
+      if (pendingSync?.connection === connection) return pendingSync.work;
+      const work = useCloud(connection, async (client, ownerId) => {
+        const synced = await readCloudRecords(client, ownerId);
+        requireAccount(connection);
+        records = synced;
+        loaded = true;
+        if (editingRecord && !records.some(record => record.id === editingRecord.id)) {
+          resetForm();
+          setStatus(formStatus, "This expense was deleted on another device.");
+        }
+        render();
+        updateCloudControls();
+        showCloudStatus("Synced to Supabase");
+        setStatus(cloudStatus, "Expenses are up to date.");
+        return true;
+      }).catch(error => {
+        if (account === connection) {
+          const message = "Could not sync expenses. " + error.message;
+          showCloudStatus("Sync needs attention", message);
+          setStatus(cloudStatus, message, true);
+        }
+        return false;
+      }).finally(() => {
+        if (pendingSync?.work === work) pendingSync = null;
+      });
+      pendingSync = { connection, work };
+      return work;
+    }
+
+    async function saveCloudRecord(connection, record, previous) {
+      return useCloud(connection, async (client, ownerId) => {
+        const latest = records.find(item => item.id === record.id);
+        if (!Number.isSafeInteger(sum(records) - (latest?.cents ?? 0) + record.cents)) {
+          throw new Error("The total exceeds the tracker’s supported range.");
+        }
+        if (previous) {
+          const { data, error } = await client.from(cloudTable)
+            .update({ expense_date: record.date, category: record.category, cents: record.cents, note: record.note })
+            .eq("owner_id", ownerId).eq("id", record.id).eq("row_version", previous.rowVersion)
+            .select(cloudColumns).maybeSingle();
+          if (error) throw error;
+          if (!data) throw new Error("This expense changed on another device. Open it again from your expense history.");
+          return fromCloud(data);
+        }
+
+        const { data, error } = await client.from(cloudTable)
+          .upsert(cloudRow(record, ownerId), { onConflict: "owner_id,id", ignoreDuplicates: true })
+          .select(cloudColumns).maybeSingle();
+        if (error) throw error;
+        if (data) return fromCloud(data);
+
+        const existing = await client.from(cloudTable).select(cloudColumns)
+          .eq("owner_id", ownerId).eq("id", record.id).maybeSingle();
+        if (existing.error) throw existing.error;
+        if (existing.data) {
+          const saved = fromCloud(existing.data);
+          if (["date", "category", "cents", "note"].every(key => record[key] === saved[key])) return saved;
+        }
+        throw new Error("An earlier attempt used this expense ID. Sync your history before saving again.");
+      });
     }
 
     function newId() {
@@ -958,7 +1131,8 @@
     }
 
     function resetForm(date = today()) {
-      editingId = null;
+      editingRecord = null;
+      pendingNewId = null;
       dateInput.value = date;
       amountInput.value = "";
       amountInput.setCustomValidity("");
@@ -972,7 +1146,8 @@
     }
 
     function editRecord(record) {
-      editingId = record.id;
+      editingRecord = record;
+      pendingNewId = null;
       dateInput.value = record.date;
       amountInput.value = formatted(record.cents).replaceAll(",", "");
       amountInput.setCustomValidity("");
@@ -993,22 +1168,62 @@
       categoryFilter.add(new Option(category.label, category.id));
     }
 
-    try { records = readStored(); }
-    catch { warnStorage(); }
     dateInput.value = today();
     render();
+    updateCloudControls();
 
-    window.addEventListener("storage", event => {
-      if (storageWarning || (event.key !== storageKey && event.key !== null)) return;
+    try { connectProject(); }
+    catch (error) { setStatus(cloudStatus, error.message, true); }
+
+    byId("open-cloud").addEventListener("click", () => cloudDialog.showModal());
+    cloudForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      const button = byId("cloud-sign-in");
+      if (button.disabled) return;
+      button.disabled = true;
+      setStatus(cloudStatus, "Signing in…");
+      const password = byId("cloud-password");
       try {
-        records = readStored();
-        if (editingId && !records.some(record => record.id === editingId)) {
-          resetForm();
-          setStatus(formStatus, "This expense was deleted in another tab.");
-        }
-        render();
-      } catch { warnStorage(); }
+        const client = connectProject();
+        const { data, error } = await client.auth.signInWithPassword({
+          email: byId("cloud-email").value.trim(),
+          password: password.value
+        });
+        if (error) throw error;
+        setCloudAccount(client, data.user);
+        if (await syncCloud() && cloudDialog.open) cloudDialog.close();
+      } catch (error) {
+        setStatus(cloudStatus, error.message, true);
+      } finally {
+        password.value = "";
+        button.disabled = false;
+      }
     });
+
+    byId("cloud-sync").addEventListener("click", () => {
+      setStatus(cloudStatus, "Syncing expenses…");
+      syncCloud();
+    });
+    byId("cloud-sign-out").addEventListener("click", async () => {
+      if (!account || busy) return;
+      const { client } = account;
+      const { error } = await client.auth.signOut({ scope: "local" });
+      if (error) {
+        setStatus(cloudStatus, error.message, true);
+        return;
+      }
+      setCloudAccount(client, null);
+      setStatus(cloudStatus, "Signed out.");
+    });
+
+    window.addEventListener("focus", syncCloud);
+    window.addEventListener("online", syncCloud);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") syncCloud();
+    });
+    setInterval(() => {
+      if (!busy && document.visibilityState === "visible") syncCloud();
+    }, 45000);
 
     for (const input of [nameInput, amountInput]) {
       input.addEventListener("input", () => {
@@ -1019,7 +1234,8 @@
 
     form.addEventListener("submit", async event => {
       event.preventDefault();
-      if (saveButton.disabled) return;
+      const connection = account;
+      if (!connection || !loaded || busy) return;
       const name = nameInput.value.trim();
       if (!name) {
         nameInput.setCustomValidity("Enter an expense name.");
@@ -1035,29 +1251,36 @@
         return;
       }
 
-      const id = editingId;
-      const record = { id: id || newId(), date: dateInput.value, cents, category: categoryInput.value, note: name };
+      const previous = editingRecord;
+      const record = {
+        id: previous?.id ?? pendingNewId ?? newId(),
+        date: dateInput.value,
+        cents,
+        category: categoryInput.value,
+        note: name
+      };
       if (!validDay(record.date) || !categoryById.has(record.category)) {
         setStatus(formStatus, "Check the date and category.", true);
         return;
       }
 
-      saveButton.disabled = true;
+      if (!previous) pendingNewId = record.id;
+      busy = true;
+      updateCloudControls();
       try {
-        await changeRecords(book => {
-          if (id && !book.some(item => item.id === id)) throw new Error("This expense is no longer in your history.");
-          const updated = id ? book.map(item => item.id === id ? record : item) : [...book, record];
-          return { records: updated };
-        });
+        const saved = await saveCloudRecord(connection, record, previous);
+        requireAccount(connection);
+        records = [...records.filter(item => item.id !== saved.id), saved];
         showPeriod(asDate(record.date));
-        resetForm(id ? today() : record.date);
-        const action = id ? "Changes saved" : "Expense added";
-        setStatus(formStatus, action + " · " + money(cents) + (storageWarning ? " (session only)" : ""));
+        resetForm(previous ? today() : record.date);
+        const action = previous ? "Changes saved" : "Expense added";
+        setStatus(formStatus, action + " · " + money(cents));
       } catch (error) {
-        render();
-        setStatus(formStatus, error.message, true);
+        if (account === connection) setStatus(formStatus, error.message, true);
       } finally {
-        saveButton.disabled = false;
+        busy = false;
+        updateCloudControls();
+        if (account === connection) syncCloud();
       }
     });
 
@@ -1067,22 +1290,39 @@
     });
 
     byId("open-delete").addEventListener("click", () => {
-      const record = records.find(item => item.id === editingId);
-      if (!record) return;
+      const record = editingRecord;
+      if (!record || busy || !loaded) return;
       byId("delete-description").textContent = expenseName(record) + " · " + fullDate.format(asDate(record.date)) + " · " + money(record.cents);
       deleteDialog.returnValue = "";
       deleteDialog.showModal();
     });
 
     deleteDialog.addEventListener("close", async () => {
-      if (deleteDialog.returnValue !== "delete" || !editingId) return;
-      const id = editingId;
+      const connection = account;
+      const record = editingRecord;
+      if (deleteDialog.returnValue !== "delete" || !record || !connection || !loaded || busy) return;
+      busy = true;
+      updateCloudControls();
       try {
-        await changeRecords(book => ({ records: book.filter(record => record.id !== id) }));
+        await useCloud(connection, async (client, ownerId) => {
+          const { data, error } = await client.from(cloudTable).delete()
+            .eq("owner_id", ownerId).eq("id", record.id).eq("row_version", record.rowVersion)
+            .select("id").maybeSingle();
+          if (error) throw error;
+          if (!data) throw new Error("This expense changed on another device. Open it again from your expense history.");
+        });
+        requireAccount(connection);
+        records = records.filter(item => item.id !== record.id);
         resetForm();
         setStatus(formStatus, "Expense deleted.");
         render();
-      } catch (error) { setStatus(formStatus, error.message, true); }
+      } catch (error) {
+        if (account === connection) setStatus(formStatus, error.message, true);
+      } finally {
+        busy = false;
+        updateCloudControls();
+        if (account === connection) syncCloud();
+      }
     });
 
     for (const tab of document.querySelectorAll("[data-mode]")) {
@@ -1135,11 +1375,14 @@
 
     byId("import-backup").addEventListener("click", () => backupFile.click());
     backupFile.addEventListener("change", async () => {
+      const connection = account;
       const file = backupFile.files[0];
       backupFile.value = "";
-      if (!file) return;
+      if (!file || !connection || !loaded || busy) return;
 
       const importButton = byId("import-backup");
+      busy = true;
+      updateCloudControls();
       importButton.disabled = true;
       setStatus(backupStatus, "Reading backup…");
       try {
@@ -1147,27 +1390,47 @@
         try { data = JSON.parse(await file.text()); }
         catch { throw new Error("Could not read this JSON file. Choose a backup exported from this tracker."); }
         const imported = verifyPayload(data);
-        const result = await changeRecords(book => {
-          const existing = new Set(book.map(record => record.id));
+        if (!imported.length) {
+          setStatus(backupStatus, "This backup contains no expenses.");
+          return;
+        }
+        const addedCount = await useCloud(connection, async (client, ownerId) => {
+          const existing = new Set(records.map(record => record.id));
           const added = imported.filter(record => !existing.has(record.id));
-          return { records: [...book, ...added], added };
+          if (!Number.isSafeInteger(sum(records) + sum(added))) {
+            throw new Error("The total exceeds the tracker’s supported range.");
+          }
+          const { count, error } = await client.from(cloudTable)
+            .upsert(imported.map(record => cloudRow(record, ownerId)), {
+              onConflict: "owner_id,id",
+              ignoreDuplicates: true,
+              count: "exact"
+            });
+          if (error) throw error;
+          return count;
         });
 
-        if (result.added.length > 0) {
-          const mostRecent = result.added.reduce((latest, record) => record.date > latest ? record.date : latest, "");
+        const synced = await syncCloud();
+        requireAccount(connection);
+        if (synced && addedCount !== 0) {
+          const mostRecent = imported.reduce((latest, record) => record.date > latest ? record.date : latest, "");
           setStatus(formStatus, "");
           showPeriod(asDate(mostRecent));
-        } else {
-          render();
         }
 
-        const addedCount = result.added.length;
-        const duplicates = imported.length - addedCount;
-        const duplicateCount = integer.format(duplicates) + (duplicates === 1 ? " duplicate" : " duplicates");
-        setStatus(backupStatus, "Imported " + expenseCount(addedCount) + " and skipped " + duplicateCount + ".");
+        if (addedCount == null) {
+          setStatus(backupStatus, synced ? "Backup imported." : "Backup uploaded. Use Sync now to refresh your history.");
+        } else {
+          const duplicates = imported.length - addedCount;
+          const duplicateCount = integer.format(duplicates) + (duplicates === 1 ? " duplicate" : " duplicates");
+          const refreshMessage = synced ? "" : " Use Sync now to refresh your history.";
+          setStatus(backupStatus, "Imported " + expenseCount(addedCount) + " and skipped " + duplicateCount + "." + refreshMessage);
+        }
       } catch (error) {
-        setStatus(backupStatus, error.message, true);
+        if (account === connection) setStatus(backupStatus, error.message, true);
       } finally {
+        busy = false;
+        updateCloudControls();
         importButton.disabled = false;
       }
     });
