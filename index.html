@@ -1,11 +1,12 @@
 <!doctype html>
-<html lang="zh-Hans">
+<html lang="en-MY" translate="no">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="google" content="notranslate">
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#eff3ef">
-  <title>日常开销账本</title>
+  <title>Daily Expense Tracker</title>
   <style>
     :root {
       color-scheme: light;
@@ -182,6 +183,7 @@
     .chart-point:hover .bar, .chart-point:focus-visible .bar, .chart-point[aria-pressed="true"] .bar { background: #197657; }
     .chart-point:hover, .chart-point[aria-pressed="true"] { color: var(--green); }
     .chart-label { font-size: .8125rem; white-space: nowrap; }
+    .chart-month-number { display: none; }
 
     .entry {
       display: flex;
@@ -206,7 +208,6 @@
     .full { grid-column: 1 / -1; }
     .field { min-width: 0; }
     .field label { display: block; font-size: .875rem; font-weight: 650; margin-bottom: 6px; }
-    .field label span { color: var(--muted); font-weight: 400; margin-inline-start: 5px; }
     .control {
       width: 100%;
       min-width: 0;
@@ -274,7 +275,8 @@
     .record { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 7px 10px; padding: 9px 4px 9px 9px; min-height: 54px; }
     .record + .record { border-top: 1px solid #eaf0eb; }
     .record-text { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
-    .record-note { font-size: .875rem; color: var(--muted); }
+    .record-name { font-size: .9375rem; font-weight: 700; }
+    .record-category { color: var(--muted); font-weight: 500; }
     .record-amount { font-size: .9375rem; font-weight: 700; text-align: right; }
     .record-edit { min-height: 36px; padding: 4px 7px; color: var(--green); }
     .empty-state { padding: 26px 8px 36px; display: grid; justify-items: center; gap: 12px; color: var(--muted); font-size: .9375rem; text-align: center; }
@@ -331,7 +333,8 @@
       #period-label { flex: 1; }
       #period-current { min-width: 47px; }
       .chart-label { font-size: .75rem; }
-      .chart-month-unit { display: none; }
+      .chart-month-name { display: none; }
+      .chart-month-number { display: inline; }
       .record { gap: 7px; }
       .category-share { margin-left: 4px; }
     }
@@ -342,82 +345,82 @@
     <div class="shell">
       <div class="brand">
         <span class="brand-icon" aria-hidden="true"><span class="book-icon"></span></span>
-        <h1>日常开销账本</h1>
+        <h1>Expense Tracker</h1>
       </div>
-      <button type="button" class="button" id="open-backup">备份与恢复</button>
+      <button type="button" class="button" id="open-backup">Backup</button>
     </div>
   </header>
 
   <main class="shell">
-    <noscript><p class="notice">请用启用了 JavaScript 的浏览器打开这个账本。</p></noscript>
+    <noscript><p class="notice">Enable JavaScript in your browser to use the expense tracker.</p></noscript>
     <p id="storage-notice" class="notice" role="status" hidden></p>
 
     <div class="workspace">
       <section class="card entry" aria-labelledby="entry-title" id="entry">
         <div class="card-header">
-          <h2><span class="entry-icon" aria-hidden="true">＋</span><span id="entry-title">记一笔</span></h2>
-          <button type="button" id="cancel-edit" class="button quiet" hidden>取消编辑</button>
+          <h2><span class="entry-icon" aria-hidden="true">+</span><span id="entry-title">Add expense</span></h2>
+          <button type="button" id="cancel-edit" class="button quiet" hidden>Cancel edit</button>
         </div>
         <form id="expense-form">
           <div class="fields">
+            <div class="field full">
+              <label for="expense-name">Expense name</label>
+              <input class="control" id="expense-name" placeholder="e.g. Lunch at the kopitiam" autocomplete="off" maxlength="160" required>
+            </div>
             <div class="field">
-              <label for="expense-date">日期</label>
+              <label for="expense-date">Date</label>
               <input class="control" id="expense-date" type="date" min="0001-01-01" max="9999-12-31" required>
             </div>
             <div class="field">
-              <label for="expense-amount">金额</label>
+              <label for="expense-amount">Amount</label>
               <div class="amount-wrap">
                 <span aria-hidden="true">RM</span>
-                <input class="control numeric" id="expense-amount" inputmode="decimal" placeholder="0.00" autocomplete="off" maxlength="24" aria-label="金额（RM）" required>
+                <input class="control numeric" id="expense-amount" inputmode="decimal" placeholder="0.00" autocomplete="off" maxlength="24" aria-label="Amount in RM" required>
               </div>
             </div>
             <div class="field full">
-              <label for="expense-category">类别</label>
+              <label for="expense-category">Category</label>
               <select class="control" id="expense-category" required>
-                <option value="" disabled selected>选择类别</option>
+                <option value="" disabled selected>Select category</option>
               </select>
-            </div>
-            <div class="field full">
-              <label for="expense-note">备注<span>选填</span></label>
-              <input class="control" id="expense-note" placeholder="例如 午餐、停车费" autocomplete="off" maxlength="160">
             </div>
           </div>
           <div class="form-actions">
-            <button class="button primary" id="save-expense" type="submit">添加记录</button>
-            <button class="button danger" id="open-delete" type="button" hidden>删除</button>
+            <button class="button primary" id="save-expense" type="submit">Save expense</button>
+            <button class="button danger" id="open-delete" type="button" hidden>Delete</button>
           </div>
           <p class="form-status" id="form-status" role="status"></p>
         </form>
-        <p class="entry-footer"><span class="storage-dot" id="storage-dot" aria-hidden="true"></span><span id="storage-label">记录保存在此浏览器</span></p>
+        <p class="entry-footer"><span class="storage-dot" id="storage-dot" aria-hidden="true"></span><span id="storage-label">Saved in this browser</span></p>
       </section>
 
-      <section class="review" aria-label="开销统计">
-        <div class="period-bar" aria-label="统计期间">
-          <div class="tabs" role="group" aria-label="统计单位">
-            <button class="tab" type="button" data-mode="week" aria-pressed="false">周</button>
-            <button class="tab" type="button" data-mode="month" aria-pressed="true">月</button>
-            <button class="tab" type="button" data-mode="year" aria-pressed="false">年</button>
+      <section class="review" aria-label="Spending summary">
+        <div class="period-bar" aria-label="Reporting period">
+          <div class="tabs" role="group" aria-label="Group expenses by">
+            <button class="tab" type="button" data-mode="week" aria-pressed="false">Week</button>
+            <button class="tab" type="button" data-mode="month" aria-pressed="true">Month</button>
+            <button class="tab" type="button" data-mode="year" aria-pressed="false">Year</button>
           </div>
           <div class="date-controls">
-            <button type="button" class="button icon-button" id="prior-period" aria-label="上个月" title="上个月"><span class="chevron prev" aria-hidden="true"></span></button>
+            <button type="button" class="button icon-button" id="prior-period" aria-label="Previous month" title="Previous month"><span class="chevron prev" aria-hidden="true"></span></button>
             <button type="button" class="button" id="period-label" aria-haspopup="dialog"><span id="period-name"></span><span class="chevron" aria-hidden="true"></span></button>
-            <button type="button" class="button icon-button" id="next-period" aria-label="下个月" title="下个月"><span class="chevron next" aria-hidden="true"></span></button>
-            <button type="button" class="button quiet" id="period-current">本月</button>
+            <button type="button" class="button icon-button" id="next-period" aria-label="Next month" title="Next month"><span class="chevron next" aria-hidden="true"></span></button>
+            <button type="button" class="button quiet" id="period-current">This month</button>
           </div>
         </div>
 
         <section class="balance" aria-labelledby="balance-title">
-          <h2 id="balance-title">本月总开销</h2>
+          <h2 id="balance-title">Monthly total</h2>
           <p class="balance-value numeric"><span class="balance-currency">RM</span> <span id="grand-total">0.00</span></p>
           <div class="balance-metrics numeric">
-            <p class="balance-metric"><span>开销笔数</span> <span id="record-count">0</span></p>
-            <p class="balance-metric"><span>有开销的天数</span> <span id="expense-days">0</span></p>
+            <p class="balance-metric"><span>Expenses</span> <span id="record-count">0</span></p>
+            <p class="balance-metric"><span>Days with spending</span> <span id="expense-days">0</span></p>
           </div>
         </section>
 
         <section class="card trend" aria-labelledby="trend-title">
           <div class="card-header">
-            <h2 id="trend-title">开销走势</h2>
+            <h2 id="trend-title">Spending trend</h2>
             <p class="numeric" id="trend-detail"></p>
           </div>
           <div class="trend-bars" id="trend-bars"></div>
@@ -426,37 +429,37 @@
 
       <section class="card categories" aria-labelledby="categories-title">
         <div class="card-header">
-          <h2 id="categories-title">分类合计</h2>
-          <span class="muted" style="font-size: .875rem">点选查看明细</span>
+          <h2 id="categories-title">Category totals</h2>
+          <span class="muted" style="font-size: .875rem">Select to filter</span>
         </div>
         <div id="category-list" class="category-list"></div>
       </section>
 
       <section class="card activity" aria-labelledby="activity-title" id="activity">
         <div class="card-header">
-          <h2 id="activity-title">开销明细</h2>
-          <select class="control" id="category-filter" aria-label="筛选开销类别">
-            <option value="">全部类别</option>
+          <h2 id="activity-title">Expense history</h2>
+          <select class="control" id="category-filter" aria-label="Filter by category">
+            <option value="">All categories</option>
           </select>
         </div>
         <p class="record-summary numeric" id="record-summary" hidden></p>
         <div id="record-groups"></div>
-        <button type="button" class="button" id="more-records" hidden>显示更多日期</button>
+        <button type="button" class="button" id="more-records" hidden>Show more dates</button>
       </section>
     </div>
 
-    <footer class="page-footer">马来西亚时间 · 每周从星期一开始</footer>
+    <footer class="page-footer">Malaysia time · Weeks start on Monday</footer>
   </main>
 
   <dialog id="backup-dialog" aria-labelledby="backup-heading">
     <form method="dialog" class="dialog-heading">
-      <h2 id="backup-heading">备份与恢复</h2>
-      <button type="submit" class="button quiet icon-button" aria-label="关闭">×</button>
+      <h2 id="backup-heading">Backup &amp; restore</h2>
+      <button type="submit" class="button quiet icon-button" aria-label="Close">×</button>
     </form>
-    <p class="dialog-description">导出 JSON 可备份全部记录。导入时会保留现有记录，同一笔记录只会导入一次。</p>
+    <p class="dialog-description">Export a JSON backup of all your expenses. Importing adds expenses from the backup and skips duplicates.</p>
     <div class="dialog-actions">
-      <button type="button" class="button" id="export-backup">导出备份</button>
-      <button type="button" class="button primary" id="import-backup">导入备份</button>
+      <button type="button" class="button" id="export-backup">Export backup</button>
+      <button type="button" class="button primary" id="import-backup">Import backup</button>
       <input type="file" id="backup-file" accept=".json,application/json" hidden>
     </div>
     <p class="form-status" id="backup-status" role="status"></p>
@@ -464,26 +467,26 @@
 
   <dialog id="jump-dialog" aria-labelledby="jump-heading">
     <form method="dialog" class="dialog-heading">
-      <h2 id="jump-heading">跳到日期</h2>
-      <button type="submit" class="button quiet icon-button" aria-label="关闭">×</button>
+      <h2 id="jump-heading">Jump to date</h2>
+      <button type="submit" class="button quiet icon-button" aria-label="Close">×</button>
     </form>
     <form id="jump-form">
       <div class="field">
-        <label for="jump-date" id="jump-label">选择该月任意一天</label>
+        <label for="jump-date" id="jump-label">Choose any date in the month</label>
         <input class="control" id="jump-date" type="date" min="0001-01-01" max="9999-12-31" required>
       </div>
       <div class="dialog-actions">
-        <button type="submit" class="button primary">查看</button>
+        <button type="submit" class="button primary">View period</button>
       </div>
     </form>
   </dialog>
 
   <dialog id="delete-dialog" aria-labelledby="delete-heading">
-    <div class="dialog-heading"><h2 id="delete-heading">删除这笔开销？</h2></div>
+    <div class="dialog-heading"><h2 id="delete-heading">Delete this expense?</h2></div>
     <p class="dialog-description" id="delete-description"></p>
     <form method="dialog" class="dialog-actions">
-      <button type="submit" class="button" value="cancel" autofocus>取消</button>
-      <button type="submit" class="button danger" value="delete">确认删除</button>
+      <button type="submit" class="button" value="cancel" autofocus>Cancel</button>
+      <button type="submit" class="button danger" value="delete">Delete expense</button>
     </form>
   </dialog>
 
@@ -498,33 +501,38 @@
     "use strict";
 
     const categories = [
-      { id: "transport", label: "Transport", chinese: "交通", color: "#218168" },
-      { id: "groceries", label: "Groceries", chinese: "食材杂货", color: "#65913c" },
-      { id: "dine-out", label: "Dine Out", chinese: "外食", color: "#c46a47" },
-      { id: "necessity", label: "Necessity", chinese: "生活必需", color: "#577ab4" },
-      { id: "self-care", label: "Self Care", chinese: "个人护理", color: "#a25c89" },
-      { id: "fun-luxury", label: "Fun & Luxury", chinese: "娱乐与享受", color: "#ab761e" },
-      { id: "spiritual", label: "Spiritual", chinese: "宗教与心灵", color: "#775eb1" },
-      { id: "goodwill", label: "Goodwill", chinese: "人情与捐赠", color: "#367d86" },
-      { id: "self-learning", label: "Self Learning", chinese: "自我学习", color: "#5166a5" }
+      { id: "transport", label: "Transport", color: "#218168" },
+      { id: "groceries", label: "Groceries", color: "#65913c" },
+      { id: "dine-out", label: "Dine Out", color: "#c46a47" },
+      { id: "necessity", label: "Necessity", color: "#577ab4" },
+      { id: "self-care", label: "Self Care", color: "#a25c89" },
+      { id: "fun-luxury", label: "Fun & Luxury", color: "#ab761e" },
+      { id: "spiritual", label: "Spiritual", color: "#775eb1" },
+      { id: "goodwill", label: "Goodwill", color: "#367d86" },
+      { id: "self-learning", label: "Self Learning", color: "#5166a5" }
     ];
     const categoryById = new Map(categories.map(category => [category.id, category]));
     const modeLabels = {
-      week: { unit: "周", prior: "上一周", next: "下一周", chart: "按天汇总" },
-      month: { unit: "月", prior: "上个月", next: "下个月", chart: "按周汇总" },
-      year: { unit: "年", prior: "上一年", next: "下一年", chart: "按月汇总" }
+      week: { total: "Weekly total", chart: "By day" },
+      month: { total: "Monthly total", chart: "By week" },
+      year: { total: "Yearly total", chart: "By month" }
     };
-    const weekday = ["日", "一", "二", "三", "四", "五", "六"];
     const storageKey = "my-expense-ledger.v1";
     const integer = new Intl.NumberFormat("en-MY", { maximumFractionDigits: 0 });
     const malaysiaDate = new Intl.DateTimeFormat("en", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" });
+    const calendarDate = options => new Intl.DateTimeFormat("en-MY", { timeZone: "UTC", ...options });
+    const weekday = calendarDate({ weekday: "short" });
+    const monthName = calendarDate({ month: "short" });
+    const monthAndYear = calendarDate({ month: "short", year: "numeric" });
+    const briefDate = calendarDate({ day: "numeric", month: "short" });
+    const fullDate = calendarDate({ day: "numeric", month: "short", year: "numeric" });
     const byId = id => document.getElementById(id);
 
     const form = byId("expense-form");
     const dateInput = byId("expense-date");
     const amountInput = byId("expense-amount");
     const categoryInput = byId("expense-category");
-    const noteInput = byId("expense-note");
+    const nameInput = byId("expense-name");
     const saveButton = byId("save-expense");
     const categoryFilter = byId("category-filter");
     const formStatus = byId("form-status");
@@ -572,18 +580,6 @@
       return makeDate(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + days);
     }
 
-    function monthName(date) {
-      return (date.getUTCMonth() + 1) + "月";
-    }
-
-    function fullDate(date) {
-      return date.getUTCFullYear() + "年" + monthName(date) + date.getUTCDate() + "日";
-    }
-
-    function briefDate(date) {
-      return (date.getUTCMonth() + 1) + "/" + date.getUTCDate();
-    }
-
     function periodFor(date, unit) {
       const year = date.getUTCFullYear();
       const month = date.getUTCMonth();
@@ -609,12 +605,15 @@
 
     function periodName(period) {
       const year = period.start.getUTCFullYear();
-      if (mode === "year") return year + "年";
-      if (mode === "month") return year + "年" + monthName(period.start);
+      if (mode === "year") return String(year);
+      if (mode === "month") return monthAndYear.format(period.start);
       const end = plusDays(period.end, -1);
-      const startLabel = year + "年 " + briefDate(period.start);
-      const endLabel = end.getUTCFullYear() === year ? briefDate(end) : end.getUTCFullYear() + "年 " + briefDate(end);
-      return startLabel + " – " + endLabel;
+      const sameYear = end.getUTCFullYear() === year;
+      if (sameYear && end.getUTCMonth() === period.start.getUTCMonth()) {
+        return period.start.getUTCDate() + "–" + fullDate.format(end);
+      }
+      const startLabel = (sameYear ? briefDate : fullDate).format(period.start);
+      return startLabel + " – " + fullDate.format(end);
     }
 
     function formatted(cents) {
@@ -624,6 +623,14 @@
 
     function money(cents) {
       return "RM " + formatted(cents);
+    }
+
+    function expenseCount(count) {
+      return integer.format(count) + (count === 1 ? " expense" : " expenses");
+    }
+
+    function expenseName(record) {
+      return record.note.trim() || "Unnamed expense";
     }
 
     function readAmount(value) {
@@ -644,7 +651,7 @@
 
     function verifyPayload(data) {
       if (!data || data.version !== 1 || data.currency !== "MYR" || !Array.isArray(data.records)) {
-        throw new Error("请选择从此账本导出的 JSON 备份。");
+        throw new Error("Choose a JSON backup exported from this tracker.");
       }
       const seen = new Set();
       const verified = data.records.map(record => {
@@ -652,13 +659,13 @@
           seen.has(record.id) || !validDay(record.date) || !categoryById.has(record.category) ||
           !Number.isSafeInteger(record.cents) || record.cents < 1 ||
           typeof record.note !== "string" || record.note.length > 160) {
-          throw new Error("备份中有无效的记录。请使用原始备份文件。");
+          throw new Error("This backup contains invalid expenses. Use the original backup file.");
         }
         const { id, date, category, cents, note } = record;
         seen.add(id);
         return { id, date, category, cents, note };
       });
-      if (!Number.isSafeInteger(sum(verified))) throw new Error("金额总和超出账本可处理的范围。");
+      if (!Number.isSafeInteger(sum(verified))) throw new Error("The total exceeds the tracker’s supported range.");
       return verified;
     }
 
@@ -671,11 +678,11 @@
       byId("storage-notice").hidden = !storageWarning;
       byId("storage-notice").textContent = storageWarning;
       byId("storage-dot").classList.toggle("warning", Boolean(storageWarning));
-      byId("storage-label").textContent = storageWarning ? "新增改动只保留在当前页面" : "记录保存在此浏览器";
+      byId("storage-label").textContent = storageWarning ? "Changes are kept for this session" : "Saved in this browser";
     }
 
     function warnStorage() {
-      storageWarning = "此浏览器暂时无法自动保存记录。请在关闭或刷新页面前导出备份。";
+      storageWarning = "This browser could not save your expenses. Export a backup before closing or refreshing the page.";
       updateStorageStatus();
     }
 
@@ -687,7 +694,7 @@
         }
 
         const result = update(records);
-        if (!Number.isSafeInteger(sum(result.records))) throw new Error("金额总和超出账本可处理的范围。");
+        if (!Number.isSafeInteger(sum(result.records))) throw new Error("The total exceeds the tracker’s supported range.");
         if (!storageWarning) {
           try { localStorage.setItem(storageKey, JSON.stringify(payload(result.records))); }
           catch { warnStorage(); }
@@ -752,19 +759,19 @@
         let description;
         if (unit === "year") {
           end = makeDate(start.getUTCFullYear(), start.getUTCMonth() + 1);
-          label = String(start.getUTCMonth() + 1);
-          description = label + "月";
+          label = monthName.format(start);
+          description = label;
         } else if (unit === "month") {
           const startWeek = periodFor(start, "week");
           end = startWeek.end < period.end ? startWeek.end : period.end;
           const lastDay = plusDays(end, -1).getUTCDate();
           const firstDay = start.getUTCDate();
-          label = firstDay === lastDay ? firstDay + "日" : firstDay + "–" + lastDay + "日";
-          description = monthName(start) + label;
+          label = firstDay === lastDay ? String(firstDay) : firstDay + "–" + lastDay;
+          description = label + " " + monthName.format(start);
         } else {
           end = plusDays(start, 1);
-          label = "周" + weekday[start.getUTCDay()];
-          description = briefDate(start) + " " + label;
+          label = weekday.format(start);
+          description = label + ", " + briefDate.format(start);
         }
         slots.push({ start, end, label, description, cents: 0 });
         start = end;
@@ -794,8 +801,15 @@
         const bar = element("span", slot.cents > 0 ? "bar" : "bar zero");
         bar.style.height = (slot.cents / maximum * 100) + "%";
         area.append(bar);
-        const tick = element("span", "chart-label", slot.label);
-        if (mode === "year") tick.append(element("span", "chart-month-unit", "月"));
+        const tick = element("span", "chart-label");
+        if (mode === "year") {
+          tick.append(
+            element("span", "chart-month-name", slot.label),
+            element("span", "chart-month-number", String(slot.start.getUTCMonth() + 1))
+          );
+        } else {
+          tick.textContent = slot.label;
+        }
         point.append(area, tick);
         const showAmount = () => { detail.textContent = description; };
         point.addEventListener("mouseenter", showAmount);
@@ -827,7 +841,7 @@
         name.append(dot, element("span", "", category.label));
         const amount = element("span", "category-amount numeric", money(cents));
         const percent = share > 0 && share < 1 ? "<1%" : Math.round(share) + "%";
-        row.setAttribute("aria-label", category.label + "，" + money(cents) + "，" + percent);
+        row.setAttribute("aria-label", category.label + ", " + money(cents) + ", " + percent);
         amount.append(element("span", "category-share", percent));
         const track = element("span", "category-track");
         track.setAttribute("aria-hidden", "true");
@@ -850,18 +864,18 @@
 
     function makeRecordRow(record) {
       const category = categoryById.get(record.category);
+      const name = expenseName(record);
       const row = element("li", "record");
       const text = element("div", "record-text");
-      const name = element("span", "category-name");
+      const categoryLabel = element("span", "category-name record-category");
       const dot = element("span", "category-dot");
       dot.style.setProperty("--category", category.color);
       dot.setAttribute("aria-hidden", "true");
-      name.append(dot, element("span", "", category.label));
-      text.append(name);
-      if (record.note) text.append(element("span", "record-note", record.note));
-      const edit = element("button", "button quiet record-edit", "编辑");
+      categoryLabel.append(dot, element("span", "", category.label));
+      text.append(element("span", "record-name", name), categoryLabel);
+      const edit = element("button", "button quiet record-edit", "Edit");
       edit.type = "button";
-      edit.setAttribute("aria-label", "编辑 " + (record.note || category.label) + " " + money(record.cents));
+      edit.setAttribute("aria-label", "Edit " + name + ", " + money(record.cents));
       edit.addEventListener("click", () => editRecord(record));
       row.append(text, element("span", "record-amount numeric", money(record.cents)), edit);
       return row;
@@ -878,14 +892,14 @@
       recordSummary.hidden = !selected || groups.length === 0;
       if (selected && groups.length > 0) {
         const matching = groups.reduce((count, group) => count + group.book.length, 0);
-        recordSummary.textContent = matching + " 笔 · " + money(summary.byCategory.get(selected));
+        recordSummary.textContent = expenseCount(matching) + " · " + money(summary.byCategory.get(selected));
       }
 
       destination.replaceChildren();
       more.hidden = groups.length <= visibleDays;
       if (groups.length === 0) {
         const empty = byId("empty-template").content.cloneNode(true);
-        empty.querySelector("p").textContent = selected ? "这段时间没有这个类别的开销。" : "这段时间还没有开销记录。";
+        empty.querySelector("p").textContent = selected ? "No expenses in this category for the selected period." : "No expenses recorded for this period.";
         destination.append(empty);
         return;
       }
@@ -894,7 +908,7 @@
         const date = asDate(key);
         const group = element("div", "day-group");
         const heading = element("div", "day-heading numeric");
-        const time = element("time", "", fullDate(date) + " · 周" + weekday[date.getUTCDay()]);
+        const time = element("time", "", weekday.format(date) + ", " + fullDate.format(date));
         time.dateTime = key;
         heading.append(time, element("span", "", money(sum(book))));
         const list = element("ul", "record-list");
@@ -916,16 +930,16 @@
       const summary = groupedRecords(records, period);
       for (const tab of document.querySelectorAll("[data-mode]")) tab.setAttribute("aria-pressed", String(tab.dataset.mode === mode));
       byId("period-name").textContent = periodName(period);
-      byId("period-current").textContent = "本" + labels.unit;
+      byId("period-current").textContent = "This " + mode;
       byId("period-current").disabled = current;
-      for (const [id, label, direction] of [["prior-period", labels.prior, -1], ["next-period", labels.next, 1]]) {
+      for (const [id, label, direction] of [["prior-period", "Previous " + mode, -1], ["next-period", "Next " + mode, 1]]) {
         const button = byId(id);
         button.setAttribute("aria-label", label);
         button.title = label;
         button.disabled = !validDay(dateKey(shiftAnchor(direction)));
       }
 
-      byId("balance-title").textContent = (current ? "本" : "该") + labels.unit + "总开销";
+      byId("balance-title").textContent = labels.total;
       const grandTotal = formatted(summary.total);
       byId("grand-total").textContent = grandTotal;
       byId("grand-total").classList.toggle("long-value", grandTotal.length > 12);
@@ -949,9 +963,10 @@
       amountInput.value = "";
       amountInput.setCustomValidity("");
       categoryInput.value = "";
-      noteInput.value = "";
-      byId("entry-title").textContent = "记一笔";
-      saveButton.textContent = "添加记录";
+      nameInput.value = "";
+      nameInput.setCustomValidity("");
+      byId("entry-title").textContent = "Add expense";
+      saveButton.textContent = "Save expense";
       byId("cancel-edit").hidden = true;
       byId("open-delete").hidden = true;
     }
@@ -962,18 +977,19 @@
       amountInput.value = formatted(record.cents).replaceAll(",", "");
       amountInput.setCustomValidity("");
       categoryInput.value = record.category;
-      noteInput.value = record.note;
-      byId("entry-title").textContent = "编辑开销";
-      saveButton.textContent = "保存修改";
+      nameInput.value = record.note;
+      nameInput.setCustomValidity("");
+      byId("entry-title").textContent = "Edit expense";
+      saveButton.textContent = "Save changes";
       byId("cancel-edit").hidden = false;
       byId("open-delete").hidden = false;
       setStatus(formStatus, "");
       byId("entry").scrollIntoView({ block: "start" });
-      amountInput.focus({ preventScroll: true });
+      nameInput.focus({ preventScroll: true });
     }
 
     for (const category of categories) {
-      categoryInput.add(new Option(category.label + " · " + category.chinese, category.id));
+      categoryInput.add(new Option(category.label, category.id));
       categoryFilter.add(new Option(category.label, category.id));
     }
 
@@ -988,46 +1004,55 @@
         records = readStored();
         if (editingId && !records.some(record => record.id === editingId)) {
           resetForm();
-          setStatus(formStatus, "这笔开销已在另一个页面删除。");
+          setStatus(formStatus, "This expense was deleted in another tab.");
         }
         render();
       } catch { warnStorage(); }
     });
 
-    amountInput.addEventListener("input", () => {
-      amountInput.setCustomValidity("");
-      setStatus(formStatus, "");
-    });
+    for (const input of [nameInput, amountInput]) {
+      input.addEventListener("input", () => {
+        input.setCustomValidity("");
+        setStatus(formStatus, "");
+      });
+    }
 
     form.addEventListener("submit", async event => {
       event.preventDefault();
       if (saveButton.disabled) return;
+      const name = nameInput.value.trim();
+      if (!name) {
+        nameInput.setCustomValidity("Enter an expense name.");
+        nameInput.reportValidity();
+        setStatus(formStatus, nameInput.validationMessage, true);
+        return;
+      }
       const cents = readAmount(amountInput.value);
       if (cents === null) {
-        amountInput.setCustomValidity("请输入大于 RM 0 的金额，最多两位小数。");
+        amountInput.setCustomValidity("Enter an amount above RM 0 with up to two decimal places.");
         amountInput.reportValidity();
         setStatus(formStatus, amountInput.validationMessage, true);
         return;
       }
 
       const id = editingId;
-      const record = { id: id || newId(), date: dateInput.value, cents, category: categoryInput.value, note: noteInput.value.trim() };
+      const record = { id: id || newId(), date: dateInput.value, cents, category: categoryInput.value, note: name };
       if (!validDay(record.date) || !categoryById.has(record.category)) {
-        setStatus(formStatus, "请检查日期和类别。", true);
+        setStatus(formStatus, "Check the date and category.", true);
         return;
       }
 
       saveButton.disabled = true;
       try {
         await changeRecords(book => {
-          if (id && !book.some(item => item.id === id)) throw new Error("找不到这笔开销。请重新查看明细。");
+          if (id && !book.some(item => item.id === id)) throw new Error("This expense is no longer in your history.");
           const updated = id ? book.map(item => item.id === id ? record : item) : [...book, record];
           return { records: updated };
         });
         showPeriod(asDate(record.date));
         resetForm(id ? today() : record.date);
-        const action = id ? "已更新 " : "已添加 ";
-        setStatus(formStatus, action + money(cents) + (storageWarning ? "（仅本次打开）" : ""));
+        const action = id ? "Changes saved" : "Expense added";
+        setStatus(formStatus, action + " · " + money(cents) + (storageWarning ? " (session only)" : ""));
       } catch (error) {
         render();
         setStatus(formStatus, error.message, true);
@@ -1044,7 +1069,7 @@
     byId("open-delete").addEventListener("click", () => {
       const record = records.find(item => item.id === editingId);
       if (!record) return;
-      byId("delete-description").textContent = fullDate(asDate(record.date)) + " · " + categoryById.get(record.category).label + " · " + money(record.cents);
+      byId("delete-description").textContent = expenseName(record) + " · " + fullDate.format(asDate(record.date)) + " · " + money(record.cents);
       deleteDialog.returnValue = "";
       deleteDialog.showModal();
     });
@@ -1055,7 +1080,7 @@
       try {
         await changeRecords(book => ({ records: book.filter(record => record.id !== id) }));
         resetForm();
-        setStatus(formStatus, "已删除这笔开销。");
+        setStatus(formStatus, "Expense deleted.");
         render();
       } catch (error) { setStatus(formStatus, error.message, true); }
     });
@@ -1078,7 +1103,7 @@
     byId("period-current").addEventListener("click", () => showPeriod(asDate(today()), false));
     byId("period-label").addEventListener("click", () => {
       byId("jump-date").value = dateKey(anchor);
-      byId("jump-label").textContent = "选择该" + modeLabels[mode].unit + "任意一天";
+      byId("jump-label").textContent = "Choose any date in the " + mode;
       jumpDialog.showModal();
     });
 
@@ -1105,7 +1130,7 @@
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setStatus(backupStatus, "已导出 " + records.length + " 笔记录。");
+      setStatus(backupStatus, "Exported " + expenseCount(records.length) + ".");
     });
 
     byId("import-backup").addEventListener("click", () => backupFile.click());
@@ -1116,11 +1141,11 @@
 
       const importButton = byId("import-backup");
       importButton.disabled = true;
-      setStatus(backupStatus, "正在读取备份…");
+      setStatus(backupStatus, "Reading backup…");
       try {
         let data;
         try { data = JSON.parse(await file.text()); }
-        catch { throw new Error("无法读取这个 JSON 文件。请选择账本备份。"); }
+        catch { throw new Error("Could not read this JSON file. Choose a backup exported from this tracker."); }
         const imported = verifyPayload(data);
         const result = await changeRecords(book => {
           const existing = new Set(book.map(record => record.id));
@@ -1137,7 +1162,9 @@
         }
 
         const addedCount = result.added.length;
-        setStatus(backupStatus, "已导入 " + addedCount + " 笔，跳过 " + (imported.length - addedCount) + " 笔重复记录。");
+        const duplicates = imported.length - addedCount;
+        const duplicateCount = integer.format(duplicates) + (duplicates === 1 ? " duplicate" : " duplicates");
+        setStatus(backupStatus, "Imported " + expenseCount(addedCount) + " and skipped " + duplicateCount + ".");
       } catch (error) {
         setStatus(backupStatus, error.message, true);
       } finally {
