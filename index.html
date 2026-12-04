@@ -324,9 +324,11 @@
       .shell { width: calc(100% - 32px); }
     }
     @media (max-width: 740px) {
-      .workspace { grid-template-columns: minmax(0, 1fr); grid-template-areas: "entry" "review" "categories" "activity"; }
+      .workspace { grid-template-columns: minmax(0, 1fr); grid-template-areas: "entry" "review" "activity" "categories"; }
       .topbar .shell { min-height: 65px; }
       main.shell { padding-top: 14px; }
+      .tabs, .date-controls { width: 100%; }
+      .tab, #period-label { flex: 1; }
       .entry .card-header { padding-bottom: 11px; margin-bottom: 13px; }
       .entry-footer { padding-top: 10px; margin-top: 6px; }
       .fields { gap: 11px 10px; }
@@ -343,8 +345,6 @@
       .brand-icon { width: 33px; height: 33px; flex-basis: 33px; border-radius: 9px; }
       .topbar .button { padding-inline: 8px; }
       .period-bar { gap: 7px; }
-      .date-controls { width: 100%; }
-      #period-label { flex: 1; }
       #period-current { min-width: 47px; }
       .chart-label { font-size: .75rem; }
       .chart-month-name { display: none; }
@@ -440,6 +440,7 @@
       <section class="review" aria-label="Spending summary">
         <div class="period-bar" aria-label="Reporting period">
           <div class="tabs" role="group" aria-label="Group expenses by">
+            <button class="tab" type="button" data-mode="day" aria-pressed="false">Day</button>
             <button class="tab" type="button" data-mode="week" aria-pressed="false">Week</button>
             <button class="tab" type="button" data-mode="month" aria-pressed="true">Month</button>
             <button class="tab" type="button" data-mode="year" aria-pressed="false">Year</button>
@@ -457,25 +458,17 @@
           <p class="balance-value numeric"><span class="balance-currency">RM</span> <span id="grand-total">0.00</span></p>
           <div class="balance-metrics numeric">
             <p class="balance-metric"><span>Expenses</span> <span id="record-count">0</span></p>
-            <p class="balance-metric"><span>Days with spending</span> <span id="expense-days">0</span></p>
+            <p class="balance-metric" id="days-with-spending"><span>Days with spending</span> <span id="expense-days">0</span></p>
           </div>
         </section>
 
-        <section class="card trend" aria-labelledby="trend-title">
+        <section class="card trend" id="trend-card" aria-labelledby="trend-title">
           <div class="card-header">
             <h2 id="trend-title">Spending trend</h2>
             <p class="numeric" id="trend-detail"></p>
           </div>
           <div class="trend-bars" id="trend-bars"></div>
         </section>
-      </section>
-
-      <section class="card categories" aria-labelledby="categories-title">
-        <div class="card-header">
-          <h2 id="categories-title">Category totals</h2>
-          <span class="muted" style="font-size: .875rem">Select to filter</span>
-        </div>
-        <div id="category-list" class="category-list"></div>
       </section>
 
       <section class="card activity" aria-labelledby="activity-title" id="activity">
@@ -488,6 +481,14 @@
         <p class="record-summary numeric" id="record-summary" hidden></p>
         <div id="record-groups"></div>
         <button type="button" class="button" id="more-records" hidden>Show more dates</button>
+      </section>
+
+      <section class="card categories" aria-labelledby="categories-title">
+        <div class="card-header">
+          <h2 id="categories-title">Category totals</h2>
+          <span class="muted" style="font-size: .875rem">Select to filter</span>
+        </div>
+        <div id="category-list" class="category-list"></div>
       </section>
     </div>
 
@@ -570,7 +571,8 @@
     ];
     const categoryById = new Map(categories.map(category => [category.id, category]));
     const modeLabels = {
-      week: { total: "Weekly total", chart: "By day" },
+      day: { total: "Daily total" },
+      week: { total: "Weekly total", chart: "Select a day" },
       month: { total: "Monthly total", chart: "By week" },
       year: { total: "Yearly total", chart: "By month" }
     };
@@ -655,12 +657,17 @@
       const month = date.getUTCMonth();
       if (unit === "year") return { start: makeDate(year, 0), end: makeDate(year + 1, 0) };
       if (unit === "month") return { start: makeDate(year, month), end: makeDate(year, month + 1) };
+      if (unit === "day") {
+        const start = makeDate(year, month, date.getUTCDate());
+        return { start, end: plusDays(start, 1) };
+      }
       const daysSinceMonday = (date.getUTCDay() + 6) % 7;
       const start = plusDays(date, -daysSinceMonday);
       return { start, end: plusDays(start, 7) };
     }
 
     function shiftAnchor(direction) {
+      if (mode === "day") return plusDays(anchor, direction);
       if (mode === "week") return plusDays(anchor, direction * 7);
       const step = mode === "year" ? direction * 12 : direction;
       const year = anchor.getUTCFullYear();
@@ -675,6 +682,7 @@
 
     function periodName(period) {
       const year = period.start.getUTCFullYear();
+      if (mode === "day") return weekday.format(period.start) + ", " + fullDate.format(period.start);
       if (mode === "year") return String(year);
       if (mode === "month") return monthAndYear.format(period.start);
       const end = plusDays(period.end, -1);
@@ -978,6 +986,7 @@
     function renderChart(period, byDay) {
       const chart = byId("trend-bars");
       const detail = byId("trend-detail");
+      const opensDay = mode === "week";
       const slots = chartSlots(period, mode);
       for (const [key, book] of byDay) {
         slots.find(slot => contains(slot, asDate(key))).cents += sum(book);
@@ -991,8 +1000,9 @@
         const point = element("button", "chart-point");
         point.type = "button";
         const description = slot.description + " · " + money(slot.cents);
-        point.setAttribute("aria-label", description);
-        point.setAttribute("aria-pressed", "false");
+        point.setAttribute("aria-label", opensDay ? "View " + description : description);
+        point.disabled = opensDay && !validDay(dateKey(slot.start));
+        if (!opensDay) point.setAttribute("aria-pressed", "false");
         const area = element("span", "bar-area");
         const bar = element("span", slot.cents > 0 ? "bar" : "bar zero");
         bar.style.height = (slot.cents / maximum * 100) + "%";
@@ -1011,6 +1021,11 @@
         point.addEventListener("mouseenter", showAmount);
         point.addEventListener("focus", showAmount);
         point.addEventListener("click", () => {
+          if (opensDay) {
+            showPeriod(slot.start, false, "day");
+            byId("period-label").focus();
+            return;
+          }
           selected?.point.setAttribute("aria-pressed", "false");
           selected = { point, description };
           point.setAttribute("aria-pressed", "true");
@@ -1122,11 +1137,12 @@
     function render() {
       const period = periodFor(anchor, mode);
       const labels = modeLabels[mode];
+      const daily = mode === "day";
       const current = contains(period, asDate(today()));
       const summary = groupedRecords(records, period);
       for (const tab of document.querySelectorAll("[data-mode]")) tab.setAttribute("aria-pressed", String(tab.dataset.mode === mode));
       byId("period-name").textContent = periodName(period);
-      byId("period-current").textContent = "This " + mode;
+      byId("period-current").textContent = daily ? "Today" : "This " + mode;
       byId("period-current").disabled = current;
       for (const [id, label, direction] of [["prior-period", "Previous " + mode, -1], ["next-period", "Next " + mode, 1]]) {
         const button = byId(id);
@@ -1141,12 +1157,15 @@
       byId("grand-total").classList.toggle("long-value", grandTotal.length > 12);
       byId("record-count").textContent = integer.format(summary.count);
       byId("expense-days").textContent = integer.format(summary.byDay.size);
-      renderChart(period, summary.byDay);
+      byId("days-with-spending").hidden = daily;
+      byId("trend-card").hidden = daily;
+      if (!daily) renderChart(period, summary.byDay);
       renderCategories(summary);
       renderActivity(summary);
     }
 
-    function showPeriod(date, clearFilter = true) {
+    function showPeriod(date, clearFilter = true, unit = mode) {
+      mode = unit;
       anchor = date;
       if (clearFilter) categoryFilter.value = "";
       visibleDays = 14;
@@ -1352,10 +1371,7 @@
     });
 
     for (const tab of document.querySelectorAll("[data-mode]")) {
-      tab.addEventListener("click", () => {
-        mode = tab.dataset.mode;
-        showPeriod(anchor, false);
-      });
+      tab.addEventListener("click", () => showPeriod(anchor, false, tab.dataset.mode));
     }
 
     categoryFilter.addEventListener("change", () => {
@@ -1369,7 +1385,7 @@
     byId("period-current").addEventListener("click", () => showPeriod(asDate(today()), false));
     byId("period-label").addEventListener("click", () => {
       byId("jump-date").value = dateKey(anchor);
-      byId("jump-label").textContent = "Choose any date in the " + mode;
+      byId("jump-label").textContent = mode === "day" ? "Choose a date" : "Choose any date in the " + mode;
       jumpDialog.showModal();
     });
 
