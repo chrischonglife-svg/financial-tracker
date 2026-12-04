@@ -86,6 +86,17 @@
       margin-bottom: 14px;
       font-size: .9375rem;
     }
+    .sign-in-screen {
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      min-height: 100svh;
+      width: min(100% - 32px, 420px);
+      margin-inline: auto;
+      padding-block: 24px;
+    }
+    .sign-in-card { width: 100%; padding: clamp(22px, 6vw, 32px); }
+    .sign-in-card .brand { margin-bottom: 16px; }
 
     .button {
       display: inline-flex;
@@ -302,7 +313,7 @@
     .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
     .dialog-description { color: var(--muted); font-size: .9375rem; }
     .cloud-fields { display: grid; gap: 11px; margin-top: 12px; }
-    #cloud-account, #cloud-status { overflow-wrap: anywhere; }
+    #cloud-account, #cloud-status, #sign-in-status { overflow-wrap: anywhere; }
     #backup-status { margin-top: 11px; min-height: 1.5em; }
     #jump-date { margin-top: 5px; }
     #delete-description { overflow-wrap: anywhere; }
@@ -344,21 +355,47 @@
   </style>
 </head>
 <body>
-  <header class="topbar">
+  <main class="sign-in-screen" id="sign-in-view">
+    <section class="card sign-in-card" aria-labelledby="sign-in-title">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true"><span class="book-icon"></span></span>
+        <h1 id="sign-in-title">Sign in to Expense Tracker</h1>
+      </div>
+      <p class="dialog-description">Use the email and password you set up for your tracker.</p>
+      <noscript><p class="form-status error">Enable JavaScript in your browser to sign in.</p></noscript>
+      <form id="cloud-form">
+        <div class="cloud-fields">
+          <div class="field">
+            <label for="cloud-email">Email</label>
+            <input class="control" id="cloud-email" type="email" autocomplete="username" required>
+          </div>
+          <div class="field">
+            <label for="cloud-password">Password</label>
+            <input class="control" id="cloud-password" type="password" autocomplete="current-password" required>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="button primary" id="cloud-sign-in">Sign in</button>
+        </div>
+      </form>
+      <p class="form-status" id="sign-in-status" role="status"></p>
+    </section>
+  </main>
+
+  <header class="topbar" id="tracker-header" hidden>
     <div class="shell">
       <div class="brand">
         <span class="brand-icon" aria-hidden="true"><span class="book-icon"></span></span>
         <h1>Expense Tracker</h1>
       </div>
       <div class="topbar-actions">
-        <button type="button" class="button" id="open-cloud">Connect</button>
+        <button type="button" class="button" id="open-cloud">Cloud</button>
         <button type="button" class="button" id="open-backup" disabled>Backup</button>
       </div>
     </div>
   </header>
 
-  <main class="shell">
-    <noscript><p class="notice">Enable JavaScript in your browser to use the expense tracker.</p></noscript>
+  <main class="shell" id="tracker-view" hidden>
     <p id="storage-notice" class="notice" role="status" hidden></p>
 
     <div class="workspace">
@@ -462,24 +499,8 @@
       <h2 id="cloud-heading">Cloud sync</h2>
       <button type="submit" class="button quiet icon-button" aria-label="Close">×</button>
     </form>
-    <form id="cloud-form">
-      <p class="dialog-description">Sign in with the email and password you set up in Supabase Authentication.</p>
-      <div class="cloud-fields">
-        <div class="field">
-          <label for="cloud-email">Email</label>
-          <input class="control" id="cloud-email" type="email" autocomplete="username" required>
-        </div>
-        <div class="field">
-          <label for="cloud-password">Password</label>
-          <input class="control" id="cloud-password" type="password" autocomplete="current-password" required>
-        </div>
-      </div>
-      <div class="dialog-actions">
-        <button type="submit" class="button primary" id="cloud-sign-in">Sign in</button>
-      </div>
-    </form>
-    <p class="dialog-description" id="cloud-account" hidden></p>
-    <div class="dialog-actions" id="cloud-account-actions" hidden>
+    <p class="dialog-description" id="cloud-account"></p>
+    <div class="dialog-actions">
       <button type="button" class="button" id="cloud-sync">Sync now</button>
       <button type="button" class="button" id="cloud-sign-out">Sign out</button>
     </div>
@@ -583,6 +604,7 @@
     const cloudDialog = byId("cloud-dialog");
     const cloudForm = byId("cloud-form");
     const cloudStatus = byId("cloud-status");
+    const signInStatus = byId("sign-in-status");
 
     let records = [];
     let mode = "month";
@@ -730,16 +752,15 @@
     }
 
     function updateCloudControls() {
-      byId("open-cloud").textContent = account ? "Cloud" : "Connect";
+      const signedIn = Boolean(account);
+      byId("sign-in-view").hidden = signedIn;
+      byId("tracker-header").hidden = !signedIn;
+      byId("tracker-view").hidden = !signedIn;
       byId("open-backup").disabled = !loaded || busy;
       saveButton.disabled = !loaded || busy;
-      byId("cloud-sync").disabled = !account || busy;
-      byId("cloud-sign-out").disabled = !account || busy;
-      cloudForm.hidden = Boolean(account);
-      byId("cloud-account-actions").hidden = !account;
-      const accountLabel = byId("cloud-account");
-      accountLabel.hidden = !account;
-      accountLabel.textContent = account ? "Signed in as " + account.email : "";
+      byId("cloud-sync").disabled = !signedIn || busy;
+      byId("cloud-sign-out").disabled = !signedIn || busy;
+      byId("cloud-account").textContent = signedIn ? "Signed in as " + account.email : "";
     }
 
     function setCloudAccount(client, user) {
@@ -747,11 +768,13 @@
       account = user ? { client, id: user.id, email: user.email } : null;
       loaded = false;
       records = [];
+      if (!account && cloudDialog.open) cloudDialog.close();
       if (deleteDialog.open) deleteDialog.close("cancel");
       if (backupDialog.open) backupDialog.close();
       resetForm();
       setStatus(formStatus, "");
       setStatus(cloudStatus, "");
+      setStatus(signInStatus, "");
       showPeriod(asDate(today()));
       updateCloudControls();
       showCloudStatus(account ? "Loading cloud expenses…" : "Connect to Supabase to save expenses");
@@ -1173,15 +1196,17 @@
     updateCloudControls();
 
     try { connectProject(); }
-    catch (error) { setStatus(cloudStatus, error.message, true); }
+    catch (error) { setStatus(signInStatus, error.message, true); }
 
-    byId("open-cloud").addEventListener("click", () => cloudDialog.showModal());
+    byId("open-cloud").addEventListener("click", () => {
+      if (account) cloudDialog.showModal();
+    });
     cloudForm.addEventListener("submit", async event => {
       event.preventDefault();
       const button = byId("cloud-sign-in");
-      if (button.disabled) return;
+      if (account || button.disabled) return;
       button.disabled = true;
-      setStatus(cloudStatus, "Signing in…");
+      setStatus(signInStatus, "Signing in…");
       const password = byId("cloud-password");
       try {
         const client = connectProject();
@@ -1191,9 +1216,9 @@
         });
         if (error) throw error;
         setCloudAccount(client, data.user);
-        if (await syncCloud() && cloudDialog.open) cloudDialog.close();
+        await syncCloud();
       } catch (error) {
-        setStatus(cloudStatus, error.message, true);
+        setStatus(signInStatus, error.message, true);
       } finally {
         password.value = "";
         button.disabled = false;
@@ -1213,7 +1238,8 @@
         return;
       }
       setCloudAccount(client, null);
-      setStatus(cloudStatus, "Signed out.");
+      setStatus(signInStatus, "Signed out.");
+      byId("cloud-email").focus();
     });
 
     window.addEventListener("focus", syncCloud);
