@@ -1,8 +1,6 @@
 <!doctype html>
 <html lang="en-MY" translate="no">
 <head>
- <link rel="icon" type="image/png" href="./favicon.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="google" content="notranslate">
@@ -298,6 +296,44 @@
     #more-records { margin-top: 12px; width: 100%; }
     .page-footer { padding: 21px 0 24px; color: var(--muted); font-size: .875rem; text-align: center; }
 
+    .tracker-tabs { margin-bottom: 16px; }
+    .tracker-tabs .tab { min-height: 40px; }
+    .commitments-panel { padding-bottom: 24px; }
+    .commitments-grid {
+      display: grid;
+      grid-template-columns: minmax(280px, .95fr) minmax(0, 1.65fr);
+      gap: 16px;
+      margin-top: 16px;
+      align-items: start;
+    }
+    .commitments-value { font-size: clamp(2.15rem, 6vw, 3.625rem); font-weight: 700; overflow-wrap: anywhere; }
+    .commitment-leader { color: #d9eade; font-size: .8125rem; overflow-wrap: anywhere; }
+    .commitment-sort { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+    .commitment-sort .control { width: auto; min-height: 38px; font-size: .875rem; }
+    .commitment-records .card-header { flex-wrap: wrap; }
+    .commitment-table-wrap { overflow-x: auto; }
+    .commitment-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+    .commitment-table th, .commitment-table td { padding: 9px 6px; border-bottom: 1px solid #e7eee8; text-align: left; }
+    .commitment-table th { color: var(--muted); font-size: .775rem; vertical-align: bottom; }
+    .commitment-table td { overflow-wrap: anywhere; }
+    .commitment-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+    .commitment-actions .button { min-height: 34px; padding: 4px 7px; font-size: .8rem; }
+    .commitment-track { display: block; height: 4px; min-width: 30px; border-radius: 4px; margin-top: 4px; background: #e7eee8; overflow: hidden; }
+    .commitment-fill { display: block; height: 100%; border-radius: inherit; background: var(--green); }
+    .commitment-empty { padding: 12px 0; font-size: .9rem; color: var(--muted); }
+
+    @media (max-width: 900px) {
+      .commitments-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 570px) {
+      .commitment-table, .commitment-table tbody { display: block; }
+      .commitment-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .commitment-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 12px; padding: 10px 0; border-bottom: 1px solid #e7eee8; }
+      .commitment-table td { padding: 2px 0; border: 0; }
+      .commitment-table td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: .75rem; }
+      .commitment-table td:last-child { align-self: end; }
+    }
+
     dialog {
       width: min(100% - 32px, 430px);
       max-height: calc(100% - 32px);
@@ -398,103 +434,192 @@
   </header>
 
   <main class="shell" id="tracker-view" hidden>
-    <p id="storage-notice" class="notice" role="status" hidden></p>
+    <nav class="tabs tracker-tabs" aria-label="Tracker sections">
+      <button type="button" class="tab" id="show-expenses" aria-controls="expense-panel" aria-pressed="true">Daily Expenses</button>
+      <button type="button" class="tab" id="show-commitments" aria-controls="commitments-panel" aria-pressed="false">Commitments</button>
+    </nav>
+    <div id="expense-panel">
+      <p id="storage-notice" class="notice" role="status" hidden></p>
 
-    <div class="workspace">
-      <section class="card entry" aria-labelledby="entry-title" id="entry">
-        <div class="card-header">
-          <h2><span class="entry-icon" aria-hidden="true">+</span><span id="entry-title">Add expense</span></h2>
-          <button type="button" id="cancel-edit" class="button quiet" hidden>Cancel edit</button>
-        </div>
-        <form id="expense-form">
-          <div class="fields">
-            <div class="field full">
-              <label for="expense-name">Expense name</label>
-              <input class="control" id="expense-name" placeholder="e.g. Lunch at the kopitiam" autocomplete="off" maxlength="160" required>
-            </div>
-            <div class="field">
-              <label for="expense-date">Date</label>
-              <input class="control" id="expense-date" type="date" min="0001-01-01" max="9999-12-31" required>
-            </div>
-            <div class="field">
-              <label for="expense-amount">Amount</label>
-              <div class="amount-wrap">
-                <span aria-hidden="true">RM</span>
-                <input class="control numeric" id="expense-amount" inputmode="decimal" placeholder="0.00" autocomplete="off" maxlength="24" aria-label="Amount in RM" required>
+      <div class="workspace">
+        <section class="card entry" aria-labelledby="entry-title" id="entry">
+          <div class="card-header">
+            <h2><span class="entry-icon" aria-hidden="true">+</span><span id="entry-title">Add expense</span></h2>
+            <button type="button" id="cancel-edit" class="button quiet" hidden>Cancel edit</button>
+          </div>
+          <form id="expense-form">
+            <div class="fields">
+              <div class="field full">
+                <label for="expense-name">Expense name</label>
+                <input class="control" id="expense-name" placeholder="e.g. Lunch at the kopitiam" autocomplete="off" maxlength="160" required>
+              </div>
+              <div class="field">
+                <label for="expense-date">Date</label>
+                <input class="control" id="expense-date" type="date" min="0001-01-01" max="9999-12-31" required>
+              </div>
+              <div class="field">
+                <label for="expense-amount">Amount</label>
+                <div class="amount-wrap">
+                  <span aria-hidden="true">RM</span>
+                  <input class="control numeric" id="expense-amount" inputmode="decimal" placeholder="0.00" autocomplete="off" maxlength="24" aria-label="Amount in RM" required>
+                </div>
+              </div>
+              <div class="field full">
+                <label for="expense-category">Category</label>
+                <select class="control" id="expense-category" required>
+                  <option value="" disabled selected>Select category</option>
+                </select>
               </div>
             </div>
-            <div class="field full">
-              <label for="expense-category">Category</label>
-              <select class="control" id="expense-category" required>
-                <option value="" disabled selected>Select category</option>
-              </select>
+            <div class="form-actions">
+              <button class="button primary" id="save-expense" type="submit" disabled>Save expense</button>
+              <button class="button danger" id="open-delete" type="button" hidden>Delete</button>
+            </div>
+            <p class="form-status" id="form-status" role="status"></p>
+          </form>
+          <p class="entry-footer"><span class="storage-dot warning" id="storage-dot" aria-hidden="true"></span><span id="storage-label">Connect to Supabase to save expenses</span></p>
+        </section>
+
+        <section class="review" aria-label="Spending summary">
+          <div class="period-bar" aria-label="Reporting period">
+            <div class="tabs" role="group" aria-label="Group expenses by">
+              <button class="tab" type="button" data-mode="day" aria-pressed="false">Day</button>
+              <button class="tab" type="button" data-mode="week" aria-pressed="false">Week</button>
+              <button class="tab" type="button" data-mode="month" aria-pressed="true">Month</button>
+              <button class="tab" type="button" data-mode="year" aria-pressed="false">Year</button>
+            </div>
+            <div class="date-controls">
+              <button type="button" class="button icon-button" id="prior-period" aria-label="Previous month" title="Previous month"><span class="chevron prev" aria-hidden="true"></span></button>
+              <button type="button" class="button" id="period-label" aria-haspopup="dialog"><span id="period-name"></span><span class="chevron" aria-hidden="true"></span></button>
+              <button type="button" class="button icon-button" id="next-period" aria-label="Next month" title="Next month"><span class="chevron next" aria-hidden="true"></span></button>
+              <button type="button" class="button quiet" id="period-current">This month</button>
             </div>
           </div>
-          <div class="form-actions">
-            <button class="button primary" id="save-expense" type="submit" disabled>Save expense</button>
-            <button class="button danger" id="open-delete" type="button" hidden>Delete</button>
-          </div>
-          <p class="form-status" id="form-status" role="status"></p>
-        </form>
-        <p class="entry-footer"><span class="storage-dot warning" id="storage-dot" aria-hidden="true"></span><span id="storage-label">Connect to Supabase to save expenses</span></p>
-      </section>
 
-      <section class="review" aria-label="Spending summary">
-        <div class="period-bar" aria-label="Reporting period">
-          <div class="tabs" role="group" aria-label="Group expenses by">
-            <button class="tab" type="button" data-mode="day" aria-pressed="false">Day</button>
-            <button class="tab" type="button" data-mode="week" aria-pressed="false">Week</button>
-            <button class="tab" type="button" data-mode="month" aria-pressed="true">Month</button>
-            <button class="tab" type="button" data-mode="year" aria-pressed="false">Year</button>
-          </div>
-          <div class="date-controls">
-            <button type="button" class="button icon-button" id="prior-period" aria-label="Previous month" title="Previous month"><span class="chevron prev" aria-hidden="true"></span></button>
-            <button type="button" class="button" id="period-label" aria-haspopup="dialog"><span id="period-name"></span><span class="chevron" aria-hidden="true"></span></button>
-            <button type="button" class="button icon-button" id="next-period" aria-label="Next month" title="Next month"><span class="chevron next" aria-hidden="true"></span></button>
-            <button type="button" class="button quiet" id="period-current">This month</button>
-          </div>
-        </div>
+          <section class="balance" aria-labelledby="balance-title">
+            <h2 id="balance-title">Monthly total</h2>
+            <p class="balance-value numeric"><span class="balance-currency">RM</span> <span id="grand-total">0.00</span></p>
+            <div class="balance-metrics numeric">
+              <p class="balance-metric"><span>Expenses</span> <span id="record-count">0</span></p>
+              <p class="balance-metric" id="days-with-spending"><span>Days with spending</span> <span id="expense-days">0</span></p>
+            </div>
+          </section>
 
-        <section class="balance" aria-labelledby="balance-title">
-          <h2 id="balance-title">Monthly total</h2>
-          <p class="balance-value numeric"><span class="balance-currency">RM</span> <span id="grand-total">0.00</span></p>
-          <div class="balance-metrics numeric">
-            <p class="balance-metric"><span>Expenses</span> <span id="record-count">0</span></p>
-            <p class="balance-metric" id="days-with-spending"><span>Days with spending</span> <span id="expense-days">0</span></p>
-          </div>
+          <section class="card trend" id="trend-card" aria-labelledby="trend-title">
+            <div class="card-header">
+              <h2 id="trend-title">Spending trend</h2>
+              <p class="numeric" id="trend-detail"></p>
+            </div>
+            <div class="trend-bars" id="trend-bars"></div>
+          </section>
         </section>
 
-        <section class="card trend" id="trend-card" aria-labelledby="trend-title">
+        <section class="card activity" aria-labelledby="activity-title" id="activity">
           <div class="card-header">
-            <h2 id="trend-title">Spending trend</h2>
-            <p class="numeric" id="trend-detail"></p>
+            <h2 id="activity-title">Expense history</h2>
+            <select class="control" id="category-filter" aria-label="Filter by category">
+              <option value="">All categories</option>
+            </select>
           </div>
-          <div class="trend-bars" id="trend-bars"></div>
+          <p class="record-summary numeric" id="record-summary" hidden></p>
+          <div id="record-groups"></div>
+          <button type="button" class="button" id="more-records" hidden>Show more dates</button>
         </section>
-      </section>
 
-      <section class="card activity" aria-labelledby="activity-title" id="activity">
-        <div class="card-header">
-          <h2 id="activity-title">Expense history</h2>
-          <select class="control" id="category-filter" aria-label="Filter by category">
-            <option value="">All categories</option>
-          </select>
-        </div>
-        <p class="record-summary numeric" id="record-summary" hidden></p>
-        <div id="record-groups"></div>
-        <button type="button" class="button" id="more-records" hidden>Show more dates</button>
-      </section>
+        <section class="card categories" aria-labelledby="categories-title">
+          <div class="card-header">
+            <h2 id="categories-title">Category totals</h2>
+            <span class="muted" style="font-size: .875rem">Select to filter</span>
+          </div>
+          <div id="category-list" class="category-list"></div>
+        </section>
+      </div>
 
-      <section class="card categories" aria-labelledby="categories-title">
-        <div class="card-header">
-          <h2 id="categories-title">Category totals</h2>
-          <span class="muted" style="font-size: .875rem">Select to filter</span>
-        </div>
-        <div id="category-list" class="category-list"></div>
-      </section>
+      <footer class="page-footer">Malaysia time · Weeks start on Monday</footer>
     </div>
 
-    <footer class="page-footer">Malaysia time · Weeks start on Monday</footer>
+    <section class="commitments-panel" id="commitments-panel" aria-labelledby="commitments-title" hidden>
+      <p id="commitments-notice" class="notice" role="status" hidden></p>
+      <section class="balance" aria-labelledby="commitments-title">
+        <h2 id="commitments-title">Total monthly commitments</h2>
+        <p class="balance-value numeric"><strong class="commitments-value" id="commitments-total">—</strong></p>
+        <div class="balance-metrics numeric">
+          <div>
+            <p class="balance-metric"><span>Highest installment</span><span id="commitments-highest-payment">—</span></p>
+            <p class="commitment-leader" id="commitments-payment-name"></p>
+          </div>
+          <div>
+            <p class="balance-metric"><span>Highest entered interest</span><span id="commitments-highest-rate">—</span></p>
+            <p class="commitment-leader" id="commitments-rate-name"></p>
+          </div>
+        </div>
+      </section>
+      <div class="commitments-grid">
+        <section class="card" aria-labelledby="commitment-form-title">
+          <div class="card-header">
+            <h2 id="commitment-form-title">Add commitment</h2>
+            <button class="button quiet" type="button" id="commitment-cancel" hidden>Cancel edit</button>
+          </div>
+          <form id="commitment-form">
+            <div class="fields">
+              <div class="field">
+                <label for="commitment-bank">Bank</label>
+                <input id="commitment-bank" class="control" type="text" maxlength="80" placeholder="e.g. CIMB" required>
+              </div>
+              <div class="field">
+                <label for="commitment-tool">Tool</label>
+                <select id="commitment-tool" class="control" required>
+                  <option disabled selected value="">Select a tool</option>
+                  <option>Personal Loan</option>
+                  <option>Credit Card</option>
+                  <option>Housing Loan</option>
+                  <option>Auto Loan</option>
+                  <option>Paylater</option>
+                  <option>Other</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="commitment-payment">Monthly installment (RM)</label>
+                <input id="commitment-payment" class="control numeric" type="text" inputmode="decimal" required>
+              </div>
+              <div class="field">
+                <label for="commitment-rate">Interest %</label>
+                <input id="commitment-rate" class="control numeric" type="number" inputmode="decimal" min="0" step="any" required>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button id="commitment-save" class="button primary" type="submit" disabled>Add commitment</button>
+            </div>
+          </form>
+          <p id="commitments-status" class="form-status" role="status"></p>
+        </section>
+        <section class="card commitment-records" aria-labelledby="commitment-list-title">
+          <div class="card-header">
+            <h2 id="commitment-list-title">Current commitments</h2>
+            <button type="button" id="commitments-import" class="button" disabled>Import records</button>
+            <input type="file" id="commitments-file" accept=".json,application/json" hidden aria-label="Import commitments">
+          </div>
+          <div class="commitment-sort">
+            <label for="commitments-sort">Sort by</label>
+            <select class="control" id="commitments-sort" disabled>
+              <option value="payment-desc">Installment · high to low</option>
+              <option value="payment-asc">Installment · low to high</option>
+              <option value="rate-desc">Interest · high to low</option>
+              <option value="rate-asc">Interest · low to high</option>
+            </select>
+          </div>
+          <p id="commitments-empty" class="commitment-empty">Loading commitments…</p>
+          <div class="commitment-table-wrap">
+            <table id="commitments-table" class="commitment-table" aria-labelledby="commitment-list-title" hidden>
+              <thead>
+                <tr><th scope="col">Bank</th><th scope="col">Tool</th><th scope="col">Monthly installment</th><th scope="col">Interest %</th><th scope="col">Monthly share</th><th scope="col">Actions</th></tr>
+              </thead>
+              <tbody id="commitments-list"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </section>
   </main>
 
   <dialog id="cloud-dialog" aria-labelledby="cloud-heading">
@@ -582,6 +707,8 @@
     const publishableKey = "sb_publishable_7d9i9JtztPbm9KAr9SFJbQ_dVGZqD7C";
     const cloudTable = "expense_tracker_entries";
     const cloudColumns = "id,expense_date,category,cents,note,row_version";
+    const commitmentTable = "expense_tracker_commitments";
+    const commitmentColumns = "id,bank,tool,installment_cents,interest_percent,row_version";
     const integer = new Intl.NumberFormat("en-MY", { maximumFractionDigits: 0 });
     const malaysiaDate = new Intl.DateTimeFormat("en", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" });
     const calendarDate = options => new Intl.DateTimeFormat("en-MY", { timeZone: "UTC", ...options });
@@ -609,6 +736,18 @@
     const cloudForm = byId("cloud-form");
     const cloudStatus = byId("cloud-status");
     const signInStatus = byId("sign-in-status");
+    const commitmentForm = byId("commitment-form");
+    const commitmentBank = byId("commitment-bank");
+    const commitmentTool = byId("commitment-tool");
+    const commitmentPayment = byId("commitment-payment");
+    const commitmentRate = byId("commitment-rate");
+    const commitmentFile = byId("commitments-file");
+    const commitmentSort = byId("commitments-sort");
+    const commitmentList = byId("commitments-list");
+    const commitmentStatus = byId("commitments-status");
+    const commitmentTools = new Set(Array.from(commitmentTool.options, option => option.value).filter(Boolean));
+    const rateFormat = new Intl.NumberFormat("en-MY", { maximumFractionDigits: 20 });
+    const shareFormat = new Intl.NumberFormat("en-MY", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
     let records = [];
     let mode = "month";
@@ -622,6 +761,12 @@
     let busy = false;
     let pendingSync = null;
     let cloudQueue = Promise.resolve();
+    let commitments = [];
+    let commitmentsLoaded = false;
+    let pendingCommitmentSync = null;
+    let editingCommitment = null;
+    let newCommitmentId = null;
+    let showingCommitments = false;
 
     function today() {
       const parts = Object.fromEntries(malaysiaDate.formatToParts().map(part => [part.type, part.value]));
@@ -713,12 +858,12 @@
       return record.note.trim() || "Unnamed expense";
     }
 
-    function readAmount(value) {
+    function readAmount(value, minimumCents = 1) {
       const text = value.trim();
       if (!/^(?:(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{0,2})?|\.\d{1,2})$/.test(text)) return null;
       const [whole, fraction = ""] = text.replaceAll(",", "").split(".");
       const cents = Number(whole + fraction.padEnd(2, "0"));
-      return Number.isSafeInteger(cents) && cents > 0 ? cents : null;
+      return Number.isSafeInteger(cents) && cents >= minimumCents ? cents : null;
     }
 
     function sum(book) {
@@ -766,8 +911,11 @@
       byId("sign-in-view").hidden = signedIn;
       byId("tracker-header").hidden = !signedIn;
       byId("tracker-view").hidden = !signedIn;
+      byId("open-backup").hidden = showingCommitments;
       byId("open-backup").disabled = !loaded || busy;
       saveButton.disabled = !loaded || busy;
+      byId("commitment-save").disabled = !commitmentsLoaded || busy;
+      byId("commitments-import").disabled = !commitmentsLoaded || busy;
       byId("cloud-sync").disabled = !signedIn || busy;
       byId("cloud-sign-out").disabled = !signedIn || busy;
       byId("cloud-account").textContent = signedIn ? "Signed in as " + account.email : "";
@@ -778,6 +926,13 @@
       account = user ? { client, id: user.id, email: user.email } : null;
       loaded = false;
       records = [];
+      commitments = [];
+      commitmentsLoaded = false;
+      setTrackerSection(false);
+      resetCommitmentForm();
+      setStatus(commitmentStatus, "");
+      setCommitmentsNotice("");
+      renderCommitments();
       if (!account && cloudDialog.open) cloudDialog.close();
       if (deleteDialog.open) deleteDialog.close("cancel");
       if (backupDialog.open) backupDialog.close();
@@ -842,18 +997,23 @@
       };
     }
 
-    async function readCloudRecords(client, ownerId) {
+    async function readOwnedRows(client, ownerId, table, columns) {
       const result = [];
       let lastId;
       while (true) {
-        let query = client.from(cloudTable).select(cloudColumns).eq("owner_id", ownerId).order("id").limit(500);
+        let query = client.from(table).select(columns).eq("owner_id", ownerId).order("id").limit(500);
         if (lastId !== undefined) query = query.gt("id", lastId);
         const { data, error } = await query;
         if (error) throw error;
         if (!data.length) break;
-        result.push(...data.map(fromCloud));
+        result.push(...data);
         lastId = data[data.length - 1].id;
       }
+      return result;
+    }
+
+    async function readCloudRecords(client, ownerId) {
+      const result = (await readOwnedRows(client, ownerId, cloudTable, cloudColumns)).map(fromCloud);
       verifyPayload(payload(result));
       return result;
     }
@@ -896,31 +1056,236 @@
         if (!Number.isSafeInteger(sum(records) - (latest?.cents ?? 0) + record.cents)) {
           throw new Error("The total exceeds the tracker’s supported range.");
         }
-        if (previous) {
-          const { data, error } = await client.from(cloudTable)
-            .update({ expense_date: record.date, category: record.category, cents: record.cents, note: record.note })
-            .eq("owner_id", ownerId).eq("id", record.id).eq("row_version", previous.rowVersion)
-            .select(cloudColumns).maybeSingle();
-          if (error) throw error;
-          if (!data) throw new Error("This expense changed on another device. Open it again from your expense history.");
-          return fromCloud(data);
-        }
-
-        const { data, error } = await client.from(cloudTable)
-          .upsert(cloudRow(record, ownerId), { onConflict: "owner_id,id", ignoreDuplicates: true })
-          .select(cloudColumns).maybeSingle();
-        if (error) throw error;
+        const data = await saveOwnedRow(client, cloudTable, cloudColumns, cloudRow(record, ownerId), previous?.rowVersion);
         if (data) return fromCloud(data);
-
-        const existing = await client.from(cloudTable).select(cloudColumns)
-          .eq("owner_id", ownerId).eq("id", record.id).maybeSingle();
-        if (existing.error) throw existing.error;
-        if (existing.data) {
-          const saved = fromCloud(existing.data);
-          if (["date", "category", "cents", "note"].every(key => record[key] === saved[key])) return saved;
-        }
+        if (previous) throw new Error("This expense changed on another device. Open it again from your expense history.");
         throw new Error("An earlier attempt used this expense ID. Sync your history before saving again.");
       });
+    }
+
+    async function saveOwnedRow(client, table, columns, row, expectedVersion) {
+      const { owner_id, id, ...fields } = row;
+      const query = client.from(table);
+      const write = expectedVersion
+        ? query.update(fields).eq("owner_id", owner_id).eq("id", id).eq("row_version", expectedVersion)
+        : query.upsert(row, { onConflict: "owner_id,id", ignoreDuplicates: true });
+      const { data, error } = await write.select(columns).maybeSingle();
+      if (error) throw error;
+      if (data || expectedVersion) return data;
+
+      const existing = await client.from(table).select(columns).eq("owner_id", owner_id).eq("id", id).maybeSingle();
+      if (existing.error) throw existing.error;
+      if (existing.data && Object.keys(fields).every(key => existing.data[key] === fields[key])) return existing.data;
+      return null;
+    }
+
+    function setTrackerSection(showCommitments) {
+      showingCommitments = showCommitments;
+      byId("expense-panel").hidden = showCommitments;
+      byId("commitments-panel").hidden = !showCommitments;
+      byId("show-expenses").setAttribute("aria-pressed", String(!showCommitments));
+      byId("show-commitments").setAttribute("aria-pressed", String(showCommitments));
+      updateCloudControls();
+    }
+
+    function syncTrackerSection() {
+      return showingCommitments ? syncCommitments() : syncCloud();
+    }
+
+    function commitmentSum(book) {
+      return book.reduce((total, record) => total + record.installmentCents, 0);
+    }
+
+    function checkedCommitment(record) {
+      const { id, bank, tool, installmentCents, interestPercent, rowVersion } = record ?? {};
+      if (typeof id !== "string" || !id || id.length > 100 ||
+          typeof bank !== "string" || !bank.trim() || bank.trim().length > 80 ||
+          !commitmentTools.has(tool) || !Number.isSafeInteger(installmentCents) || installmentCents < 0 ||
+          !Number.isFinite(interestPercent) || interestPercent < 0) {
+        throw new Error("Check the bank, tool, monthly installment, and interest rate.");
+      }
+      return { id, bank: bank.trim(), tool, installmentCents, interestPercent, rowVersion };
+    }
+
+    function checkedCommitments(book) {
+      if (!Array.isArray(book)) throw new Error("Choose a Commitments JSON file.");
+      const checked = book.map(checkedCommitment);
+      if (new Set(checked.map(record => record.id)).size !== checked.length) {
+        throw new Error("The commitment file contains duplicate record IDs.");
+      }
+      if (!Number.isSafeInteger(commitmentSum(checked))) throw new Error("The monthly total is too large.");
+      return checked;
+    }
+
+    function commitmentCloudRow(record, ownerId) {
+      return {
+        owner_id: ownerId,
+        id: record.id,
+        bank: record.bank,
+        tool: record.tool,
+        installment_cents: record.installmentCents,
+        interest_percent: record.interestPercent
+      };
+    }
+
+    function commitmentFromCloud(row) {
+      return {
+        id: row.id,
+        bank: row.bank,
+        tool: row.tool,
+        installmentCents: row.installment_cents,
+        interestPercent: row.interest_percent,
+        rowVersion: row.row_version
+      };
+    }
+
+    function setCommitmentsNotice(message) {
+      const notice = byId("commitments-notice");
+      notice.hidden = !message;
+      notice.textContent = message;
+    }
+
+    function syncCommitments() {
+      const connection = account;
+      if (!connection) return Promise.resolve(false);
+      if (pendingCommitmentSync?.connection === connection) return pendingCommitmentSync.work;
+      if (!commitmentsLoaded) setCommitmentsNotice("Loading commitments…");
+      const work = useCloud(connection, async (client, ownerId) => {
+        const rows = await readOwnedRows(client, ownerId, commitmentTable, commitmentColumns);
+        requireAccount(connection);
+        commitments = checkedCommitments(rows.map(commitmentFromCloud));
+        commitmentsLoaded = true;
+        if (editingCommitment && !commitments.some(record => record.id === editingCommitment.id)) {
+          resetCommitmentForm();
+          setStatus(commitmentStatus, "This commitment was removed on another device.");
+        }
+        renderCommitments();
+        updateCloudControls();
+        setCommitmentsNotice("");
+        if (showingCommitments) setStatus(cloudStatus, "Commitments are up to date.");
+        return true;
+      }).catch(error => {
+        if (account === connection) {
+          const missingTable = error.code === "PGRST205" || error.code === "42P01";
+          const message = missingTable
+            ? "Run Expense_Tracker_Commitments_Setup.sql in Supabase. Then choose Cloud → Sync now."
+            : "Could not sync commitments. " + error.message;
+          setCommitmentsNotice(message);
+          if (showingCommitments) setStatus(cloudStatus, message, true);
+        }
+        return false;
+      }).finally(() => {
+        if (pendingCommitmentSync?.work === work) pendingCommitmentSync = null;
+      });
+      pendingCommitmentSync = { connection, work };
+      return work;
+    }
+
+    function commitmentRateLabel(rate) {
+      return rateFormat.format(rate) + "%";
+    }
+
+    function commitmentCell(value, label, className = "") {
+      const cell = element("td", className, value);
+      cell.dataset.label = label;
+      return cell;
+    }
+
+    function commitmentRow(record, total) {
+      const row = element("tr");
+      const share = total ? record.installmentCents / total * 100 : 0;
+      const shareCell = commitmentCell(shareFormat.format(share) + "%", "Monthly share", "numeric");
+      const track = element("span", "commitment-track");
+      track.setAttribute("aria-hidden", "true");
+      const fill = element("span", "commitment-fill");
+      fill.style.width = share + "%";
+      track.append(fill);
+      shareCell.append(track);
+
+      const actionsCell = element("td");
+      const actions = element("div", "commitment-actions");
+      for (const [action, label] of [["edit", "Edit"], ["remove", "Remove"]]) {
+        const button = element("button", action === "remove" ? "button danger" : "button", label);
+        button.type = "button";
+        button.dataset.action = action;
+        button.dataset.id = record.id;
+        button.setAttribute("aria-label", label + " " + record.bank + " " + record.tool);
+        actions.append(button);
+      }
+      actionsCell.append(actions);
+      row.append(
+        commitmentCell(record.bank, "Bank"),
+        commitmentCell(record.tool, "Tool"),
+        commitmentCell(money(record.installmentCents), "Monthly installment", "numeric"),
+        commitmentCell(commitmentRateLabel(record.interestPercent), "Interest %", "numeric"),
+        shareCell,
+        actionsCell
+      );
+      return row;
+    }
+
+    function renderCommitments() {
+      const total = commitmentSum(commitments);
+      let highestPayment = null;
+      let highestRate = null;
+      for (const record of commitments) {
+        if (!highestPayment || record.installmentCents > highestPayment.installmentCents) highestPayment = record;
+        if (!highestRate || record.interestPercent > highestRate.interestPercent) highestRate = record;
+      }
+      byId("commitments-total").textContent = commitmentsLoaded ? money(total) : "—";
+      byId("commitments-highest-payment").textContent = highestPayment ? money(highestPayment.installmentCents) : "—";
+      byId("commitments-payment-name").textContent = highestPayment ? highestPayment.bank + " · " + highestPayment.tool : "";
+      byId("commitments-highest-rate").textContent = highestRate ? commitmentRateLabel(highestRate.interestPercent) : "—";
+      byId("commitments-rate-name").textContent = highestRate ? highestRate.bank + " · " + highestRate.tool : "";
+      byId("commitments-empty").textContent = "Add a commitment or import your records.";
+      byId("commitments-empty").hidden = !commitmentsLoaded || commitments.length > 0;
+      byId("commitments-table").hidden = commitments.length === 0;
+      commitmentSort.disabled = commitments.length < 2;
+
+      const [metric, direction] = commitmentSort.value.split("-");
+      const key = metric === "rate" ? "interestPercent" : "installmentCents";
+      const order = direction === "asc" ? 1 : -1;
+      const sorted = [...commitments].sort((left, right) => order * (left[key] - right[key]));
+      commitmentList.replaceChildren(...sorted.map(record => commitmentRow(record, total)));
+    }
+
+    function resetCommitmentForm(record = null) {
+      editingCommitment = record;
+      newCommitmentId = null;
+      commitmentForm.reset();
+      if (record) {
+        commitmentBank.value = record.bank;
+        commitmentTool.value = record.tool;
+        commitmentPayment.value = formatted(record.installmentCents);
+        commitmentRate.value = String(record.interestPercent);
+        commitmentBank.focus();
+      }
+      byId("commitment-form-title").textContent = record ? "Edit commitment" : "Add commitment";
+      byId("commitment-save").textContent = record ? "Save changes" : "Add commitment";
+      byId("commitment-cancel").hidden = !record;
+    }
+
+    async function changeCommitments(operation, onSaved = () => {}) {
+      const connection = account;
+      if (!connection || !commitmentsLoaded || busy) return;
+      busy = true;
+      updateCloudControls();
+      try {
+        const message = await useCloud(connection, (client, ownerId) => operation(client, ownerId, connection));
+        requireAccount(connection);
+        onSaved();
+        const synced = await syncCommitments();
+        requireAccount(connection);
+        setStatus(commitmentStatus, message + (synced ? "" : " Choose Cloud → Sync now to refresh the list."));
+      } catch (error) {
+        if (account === connection) {
+          setStatus(commitmentStatus, error.message, true);
+          syncCommitments();
+        }
+      } finally {
+        busy = false;
+        updateCloudControls();
+      }
     }
 
     function newId() {
@@ -1214,10 +1579,109 @@
 
     dateInput.value = today();
     render();
+    renderCommitments();
     updateCloudControls();
 
     try { connectProject(); }
     catch (error) { setStatus(signInStatus, error.message, true); }
+
+    byId("show-expenses").addEventListener("click", () => {
+      if (!account) return;
+      setTrackerSection(false);
+      syncCloud();
+    });
+    byId("show-commitments").addEventListener("click", () => {
+      if (!account) return;
+      setTrackerSection(true);
+      syncCommitments();
+    });
+    commitmentSort.addEventListener("change", renderCommitments);
+    byId("commitment-cancel").addEventListener("click", () => {
+      if (busy) return;
+      resetCommitmentForm();
+      setStatus(commitmentStatus, "");
+    });
+    commitmentForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (!account || !commitmentsLoaded || busy) return;
+      const previous = editingCommitment;
+      let record;
+      try {
+        record = checkedCommitment({
+          id: previous?.id ?? newCommitmentId ?? newId(),
+          bank: commitmentBank.value,
+          tool: commitmentTool.value,
+          installmentCents: readAmount(commitmentPayment.value, 0),
+          interestPercent: commitmentRate.valueAsNumber
+        });
+      } catch (error) {
+        setStatus(commitmentStatus, error.message, true);
+        return;
+      }
+      if (!previous) newCommitmentId = record.id;
+
+      await changeCommitments(async (client, ownerId) => {
+        const latest = commitments.find(item => item.id === record.id);
+        if (!Number.isSafeInteger(commitmentSum(commitments) - (latest?.installmentCents ?? 0) + record.installmentCents)) {
+          throw new Error("The monthly total is too large.");
+        }
+        const data = await saveOwnedRow(client, commitmentTable, commitmentColumns, commitmentCloudRow(record, ownerId), previous?.rowVersion);
+        if (!data) throw new Error("This commitment changed on another device. Open it again from the list.");
+        return previous ? "Changes saved." : "Commitment added.";
+      }, resetCommitmentForm);
+    });
+    commitmentList.addEventListener("click", async event => {
+      const button = event.target.closest("button[data-action]");
+      if (!button || !account || !commitmentsLoaded || busy) return;
+      const record = commitments.find(item => item.id === button.dataset.id);
+      if (!record) return;
+      if (button.dataset.action === "edit") {
+        resetCommitmentForm(record);
+        setStatus(commitmentStatus, "");
+        return;
+      }
+      if (!window.confirm("Remove " + record.bank + " " + record.tool + "?")) return;
+      await changeCommitments(async (client, ownerId) => {
+        const { data, error } = await client.from(commitmentTable).delete()
+          .eq("owner_id", ownerId).eq("id", record.id).eq("row_version", record.rowVersion)
+          .select("id").maybeSingle();
+        if (error) throw error;
+        if (!data) throw new Error("This commitment changed on another device. Open it again from the list.");
+        return "Commitment removed.";
+      }, () => {
+        if (editingCommitment?.id === record.id) resetCommitmentForm();
+      });
+    });
+    byId("commitments-import").addEventListener("click", () => {
+      if (account && commitmentsLoaded && !busy) commitmentFile.click();
+    });
+    commitmentFile.addEventListener("change", async () => {
+      const file = commitmentFile.files[0];
+      commitmentFile.value = "";
+      if (!file) return;
+      await changeCommitments(async (client, ownerId, connection) => {
+        let data;
+        try { data = JSON.parse(await file.text()); }
+        catch { throw new Error("Choose a valid Commitments JSON file."); }
+        const imported = checkedCommitments(data?.version === 1 ? data.commitments : null);
+        if (!imported.length) return "This file contains no commitments.";
+
+        const known = new Set(commitments.map(record => record.id));
+        const added = imported.filter(record => !known.has(record.id));
+        if (!Number.isSafeInteger(commitmentSum(commitments) + commitmentSum(added))) {
+          throw new Error("The monthly total is too large.");
+        }
+        requireAccount(connection);
+        const { count, error } = await client.from(commitmentTable)
+          .upsert(imported.map(record => commitmentCloudRow(record, ownerId)), {
+            onConflict: "owner_id,id",
+            ignoreDuplicates: true,
+            count: "exact"
+          });
+        if (error) throw error;
+        return count === 0 ? "No new commitments to import." : (count == null ? "Commitment file imported." : count + " imported.");
+      });
+    });
 
     byId("open-cloud").addEventListener("click", () => {
       if (account) cloudDialog.showModal();
@@ -1247,8 +1711,8 @@
     });
 
     byId("cloud-sync").addEventListener("click", () => {
-      setStatus(cloudStatus, "Syncing expenses…");
-      syncCloud();
+      setStatus(cloudStatus, showingCommitments ? "Syncing commitments…" : "Syncing expenses…");
+      syncTrackerSection();
     });
     byId("cloud-sign-out").addEventListener("click", async () => {
       if (!account || busy) return;
@@ -1263,13 +1727,13 @@
       byId("cloud-email").focus();
     });
 
-    window.addEventListener("focus", syncCloud);
-    window.addEventListener("online", syncCloud);
+    window.addEventListener("focus", syncTrackerSection);
+    window.addEventListener("online", syncTrackerSection);
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") syncCloud();
+      if (document.visibilityState === "visible") syncTrackerSection();
     });
     setInterval(() => {
-      if (!busy && document.visibilityState === "visible") syncCloud();
+      if (!busy && document.visibilityState === "visible") syncTrackerSection();
     }, 45000);
 
     for (const input of [nameInput, amountInput]) {
