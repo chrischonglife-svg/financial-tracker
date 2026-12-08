@@ -56,8 +56,8 @@
 .plan-table .plan-line-title { font-weight: 700; }
 .plan-state { display: inline-block; padding: 3px 8px; border-radius: 7px; font-size: .8125rem; background: #edf4ef; color: #36584a; }
 .plan-state.expected { background: #fff1d5; color: #674807; }
-.plan-state.excluded { background: #eef0f2; color: #475660; }
 .plan-empty { padding: 12px 0; color: var(--muted); }
+.loan-layout { display: grid; gap: 16px; }
 .plan-loan-result { margin-top: 16px; }
 .plan-loan-result strong { font-size: clamp(1.6rem, 4.7vw, 2.55rem); overflow-wrap: anywhere; }
 .loan-quick-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
@@ -77,7 +77,7 @@
   .plan-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .plan-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
   .plan-table td { border-bottom: 0; padding: 3px 0; }
-  .plan-table .plan-item-cell, .plan-table .plan-row-actions { grid-column: 1 / -1; }
+  .plan-table .plan-item-cell, .plan-table .plan-row-actions, .plan-table .plan-action-cell { grid-column: 1 / -1; }
   .plan-table td[data-label]::before { display: block; content: attr(data-label); color: var(--muted); font-size: .75rem; }
 }
   </style>
@@ -382,8 +382,10 @@
     }
     .commitments-value { font-size: clamp(2.15rem, 6vw, 3.625rem); font-weight: 700; overflow-wrap: anywhere; }
     .commitment-leader { color: #d9eade; font-size: .8125rem; overflow-wrap: anywhere; }
-    .commitment-sort { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
-    .commitment-sort .control { width: auto; min-height: 38px; font-size: .875rem; }
+    .table-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; margin: 12px 0; }
+    .table-controls .field { flex: 1 1 130px; }
+    .table-controls .sort-field { flex-basis: 185px; }
+    .table-controls .control { min-height: 38px; font-size: .875rem; }
     .commitment-records .card-header { flex-wrap: wrap; }
     .commitment-table-wrap { overflow-x: auto; }
     .commitment-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
@@ -392,20 +394,35 @@
     .commitment-table td { overflow-wrap: anywhere; }
     .commitment-actions { display: flex; flex-wrap: wrap; gap: 4px; }
     .commitment-actions .button { min-height: 34px; padding: 4px 7px; font-size: .8rem; }
-    .commitment-track { display: block; height: 4px; min-width: 30px; border-radius: 4px; margin-top: 4px; background: #e7eee8; overflow: hidden; }
-    .commitment-fill { display: block; height: 100%; border-radius: inherit; background: var(--green); }
     .commitment-empty { padding: 12px 0; font-size: .9rem; color: var(--muted); }
+    .commitment-table tfoot th, .commitment-table tfoot td {
+      border-top: 2px solid var(--border);
+      border-bottom: 0;
+      color: var(--ink);
+      font-size: inherit;
+      font-weight: 700;
+    }
+    .loan-layout .table-controls { max-width: 630px; }
+    .loan-layout .plan-subline + .plan-subline { margin-top: 4px; }
+
+    @media (min-width: 720px) {
+      .loan-layout .loan-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; }
+      .loan-layout .loan-fields .full { grid-column: auto; }
+    }
 
     @media (max-width: 900px) {
       .commitments-grid { grid-template-columns: minmax(0, 1fr); }
     }
     @media (max-width: 570px) {
-      .commitment-table, .commitment-table tbody { display: block; }
+      .commitment-table, .commitment-table tbody, .commitment-table tfoot { display: block; }
       .commitment-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
       .commitment-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 12px; padding: 10px 0; border-bottom: 1px solid #e7eee8; }
       .commitment-table td { padding: 2px 0; border: 0; }
       .commitment-table td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: .75rem; }
       .commitment-table td:last-child { align-self: end; }
+      .commitment-table tfoot tr { border: 0; padding-bottom: 0; }
+      .commitment-table tfoot th, .commitment-table tfoot td { border: 0; padding: 0; }
+      .commitment-table .commitment-footer-space { display: none; }
     }
 
     dialog {
@@ -655,7 +672,7 @@
                 </select>
               </div>
               <div class="field">
-                <label for="commitment-payment">Monthly installment (RM)</label>
+                <label for="commitment-payment">Installment (RM)</label>
                 <input id="commitment-payment" class="control numeric" type="text" inputmode="decimal" required>
               </div>
               <div class="field">
@@ -675,22 +692,40 @@
             <button type="button" id="commitments-import" class="button" disabled>Import records</button>
             <input type="file" id="commitments-file" accept=".json,application/json" hidden aria-label="Import commitments">
           </div>
-          <div class="commitment-sort">
-            <label for="commitments-sort">Sort by</label>
-            <select class="control" id="commitments-sort" disabled>
-              <option value="payment-desc">Installment · high to low</option>
-              <option value="payment-asc">Installment · low to high</option>
-              <option value="rate-desc">Interest · high to low</option>
-              <option value="rate-asc">Interest · low to high</option>
-            </select>
+          <div class="table-controls">
+            <div class="field">
+              <label for="commitments-bank-filter">Filter by bank</label>
+              <input class="control" id="commitments-bank-filter" type="search" placeholder="e.g. CIMB" disabled>
+            </div>
+            <div class="field">
+              <label for="commitments-tool-filter">Filter by tool</label>
+              <select class="control" id="commitments-tool-filter" disabled><option value="">All tools</option></select>
+            </div>
+            <div class="field sort-field">
+              <label for="commitments-sort">Sort by</label>
+              <select class="control" id="commitments-sort" disabled>
+                <option value="payment-desc">Installment · high to low</option>
+                <option value="payment-asc">Installment · low to high</option>
+                <option value="rate-desc">Interest rate · high to low</option>
+                <option value="rate-asc">Interest rate · low to high</option>
+                <option value="bank-asc">Bank · A to Z</option>
+              </select>
+            </div>
           </div>
-          <p id="commitments-empty" class="commitment-empty">Loading commitments…</p>
+          <p id="commitments-empty" class="commitment-empty" role="status" hidden></p>
           <div class="commitment-table-wrap">
             <table id="commitments-table" class="commitment-table" aria-labelledby="commitment-list-title" hidden>
               <thead>
-                <tr><th scope="col">Bank</th><th scope="col">Tool</th><th scope="col">Monthly installment</th><th scope="col">Interest %</th><th scope="col">Monthly share</th><th scope="col">Actions</th></tr>
+                <tr><th scope="col">Bank</th><th scope="col">Tool</th><th scope="col">Installment</th><th scope="col">Interest %</th><th scope="col">Actions</th></tr>
               </thead>
               <tbody id="commitments-list"></tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row" colspan="2" id="commitments-footer-label">Total</th>
+                  <td class="numeric" id="commitments-footer-total">—</td>
+                  <td colspan="2" class="commitment-footer-space"></td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         </section>
@@ -707,7 +742,7 @@
         </div>
       </header>
       <p class="notice" id="cashflow-notice" role="status" hidden></p>
-      <p class="plan-subline">Cash flow entries are saved in this browser.</p>
+      <p class="plan-subline">Add your own income, payments, and opening balances. Entries are saved in this browser.</p>
       <div class="plan-summary numeric" aria-label="Cash flow overview">
         <div class="card plan-metric"><span>Opening cash</span><strong id="cashflow-opening">—</strong></div>
         <div class="card plan-metric"><span>Actual balance</span><strong id="cashflow-actual">—</strong></div>
@@ -755,10 +790,6 @@
               <div class="field full">
                 <label for="cashflow-account">Account (optional)</label>
                 <input id="cashflow-account" class="control" maxlength="160" placeholder="e.g. CIMB">
-              </div>
-              <div class="field full" id="cashflow-match-field" hidden>
-                <label for="cashflow-match">Match a paid daily expense</label>
-                <select id="cashflow-match" class="control"><option value="">No matching expense</option></select>
               </div>
             </div>
             <div class="form-actions">
@@ -808,11 +839,11 @@
     <section id="loans-panel" class="plan-panel" aria-labelledby="loan-calculator-title" hidden>
       <header class="plan-heading"><h2 id="loan-calculator-title">Loan calculator</h2></header>
       <p class="notice" id="loans-notice" role="status" hidden></p>
-      <div class="plan-columns">
+      <div class="loan-layout">
         <section class="card" aria-labelledby="loan-fields-title">
           <h2 id="loan-fields-title">Flat-rate loan estimate</h2>
           <form class="plan-form" id="loan-calculator-form">
-            <div class="fields">
+            <div class="fields loan-fields">
               <div class="field full"><label for="loan-principal">Loan amount (RM)</label><input id="loan-principal" class="control numeric" inputmode="decimal" placeholder="16,000.00"></div>
               <div class="field full"><label for="loan-interest-rate">Annual flat interest rate (%)</label><input id="loan-interest-rate" class="control numeric" inputmode="decimal" placeholder="5"></div>
               <div class="field"><label for="loan-tenure">Tenure</label><input id="loan-tenure" class="control numeric" type="number" inputmode="decimal" step="any" min="0" placeholder="3"></div>
@@ -838,8 +869,37 @@
         <section class="card" aria-labelledby="saved-loans-title">
           <h2 id="saved-loans-title">Saved loans</h2>
           <p class="plan-subline">Saved loans are kept in this browser.</p>
-          <p class="plan-empty" id="saved-loans-empty">Use Save loan to keep a named calculation.</p>
-          <ul id="saved-loans-list" class="plan-list"></ul>
+          <p class="plan-subline">Balance estimates the remaining repayments based on the number of installments paid.</p>
+          <div class="table-controls">
+            <div class="field">
+              <label for="saved-loans-filter">Filter by loan name</label>
+              <input class="control" type="search" id="saved-loans-filter" placeholder="e.g. Car loan" disabled>
+            </div>
+            <div class="field sort-field">
+              <label for="saved-loans-sort">Sort by</label>
+              <select class="control" id="saved-loans-sort" disabled>
+                <option value="saved">Recently added</option>
+                <option value="name-asc">Loan name · A to Z</option>
+                <option value="payment-desc">Installment · high to low</option>
+                <option value="payment-asc">Installment · low to high</option>
+                <option value="rate-desc">Interest rate · high to low</option>
+                <option value="rate-asc">Interest rate · low to high</option>
+                <option value="interest-desc">Total interest · high to low</option>
+                <option value="interest-asc">Total interest · low to high</option>
+                <option value="balance-desc">Balance · high to low</option>
+                <option value="balance-asc">Balance · low to high</option>
+              </select>
+            </div>
+          </div>
+          <p class="plan-empty" id="saved-loans-empty" role="status" hidden></p>
+          <div class="plan-table-wrap">
+            <table class="plan-table" id="saved-loans-table" aria-labelledby="saved-loans-title" hidden>
+              <thead>
+                <tr><th scope="col">Loan name</th><th scope="col">Installment</th><th scope="col">Interest %</th><th scope="col">Total interest</th><th scope="col">Balance</th><th scope="col">Actions</th></tr>
+              </thead>
+              <tbody id="saved-loans-list"></tbody>
+            </table>
+          </div>
         </section>
       </div>
     </section>
@@ -854,6 +914,11 @@
       <div class="field">
         <label for="loan-name">Loan name</label>
         <input id="loan-name" class="control" maxlength="160" required placeholder="e.g. Car loan quote">
+      </div>
+      <div class="field">
+        <label for="loan-installments-paid">Installments paid</label>
+        <input id="loan-installments-paid" class="control numeric" type="number" inputmode="numeric" min="0" step="1" value="0" aria-describedby="loan-installments-help">
+        <p class="plan-subline" id="loan-installments-help">Leave at 0 for a new loan estimate.</p>
       </div>
       <div class="dialog-actions"><button type="submit" class="button primary" id="loan-save-confirm">Save loan</button></div>
       <p id="loan-save-error" class="form-status" role="status"></p>
@@ -981,11 +1046,12 @@
     const commitmentRate = byId("commitment-rate");
     const commitmentFile = byId("commitments-file");
     const commitmentSort = byId("commitments-sort");
+    const commitmentBankFilter = byId("commitments-bank-filter");
+    const commitmentToolFilter = byId("commitments-tool-filter");
     const commitmentList = byId("commitments-list");
     const commitmentStatus = byId("commitments-status");
     const commitmentTools = new Set(Array.from(commitmentTool.options, option => option.value).filter(Boolean));
     const rateFormat = new Intl.NumberFormat("en-MY", { maximumFractionDigits: 20 });
-    const shareFormat = new Intl.NumberFormat("en-MY", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
     let records = [];
     let mode = "month";
@@ -1166,6 +1232,8 @@
       records = [];
       commitments = [];
       commitmentsLoaded = false;
+      commitmentBankFilter.value = "";
+      commitmentToolFilter.value = "";
       window.planning?.setLedger(account?.id ?? null);
       setTrackerSection("expenses");
       resetCommitmentForm();
@@ -1273,7 +1341,6 @@
         render();
         updateCloudControls();
         showCloudStatus("Synced to Supabase");
-        window.planning?.render();
         setStatus(cloudStatus, "Expenses are up to date.");
         return true;
       }).catch(error => {
@@ -1332,7 +1399,7 @@
       if (trackerSection === "commitments") return syncCommitments();
       if (trackerSection === "expenses") return syncCloud();
       if (trackerSection === "loans") return window.planning?.sync();
-      const [plan] = await Promise.all([window.planning?.sync(), syncCloud(), syncCommitments()]);
+      const [plan] = await Promise.all([window.planning?.sync(), syncCommitments()]);
       return plan;
     }
 
@@ -1346,7 +1413,7 @@
           typeof bank !== "string" || !bank.trim() || bank.trim().length > 80 ||
           !commitmentTools.has(tool) || !Number.isSafeInteger(installmentCents) || installmentCents < 0 ||
           !Number.isFinite(interestPercent) || interestPercent < 0) {
-        throw new Error("Check the bank, tool, monthly installment, and interest rate.");
+        throw new Error("Check the bank, tool, installment, and interest rate.");
       }
       return { id, bank: bank.trim(), tool, installmentCents, interestPercent, rowVersion };
     }
@@ -1436,17 +1503,8 @@
       return cell;
     }
 
-    function commitmentRow(record, total) {
+    function commitmentRow(record) {
       const row = element("tr");
-      const share = total ? record.installmentCents / total * 100 : 0;
-      const shareCell = commitmentCell(shareFormat.format(share) + "%", "Monthly share", "numeric");
-      const track = element("span", "commitment-track");
-      track.setAttribute("aria-hidden", "true");
-      const fill = element("span", "commitment-fill");
-      fill.style.width = share + "%";
-      track.append(fill);
-      shareCell.append(track);
-
       const actionsCell = element("td");
       const actions = element("div", "commitment-actions");
       for (const [action, label] of [["edit", "Edit"], ["remove", "Remove"]]) {
@@ -1461,9 +1519,8 @@
       row.append(
         commitmentCell(record.bank, "Bank"),
         commitmentCell(record.tool, "Tool"),
-        commitmentCell(money(record.installmentCents), "Monthly installment", "numeric"),
+        commitmentCell(money(record.installmentCents), "Installment", "numeric"),
         commitmentCell(commitmentRateLabel(record.interestPercent), "Interest %", "numeric"),
-        shareCell,
         actionsCell
       );
       return row;
@@ -1482,16 +1539,29 @@
       byId("commitments-payment-name").textContent = highestPayment ? highestPayment.bank + " · " + highestPayment.tool : "";
       byId("commitments-highest-rate").textContent = highestRate ? commitmentRateLabel(highestRate.interestPercent) : "—";
       byId("commitments-rate-name").textContent = highestRate ? highestRate.bank + " · " + highestRate.tool : "";
-      byId("commitments-empty").textContent = "Add a commitment or import your records.";
-      byId("commitments-empty").hidden = !commitmentsLoaded || commitments.length > 0;
-      byId("commitments-table").hidden = commitments.length === 0;
+      byId("commitments-table").hidden = !commitmentsLoaded;
       commitmentSort.disabled = commitments.length < 2;
+      commitmentBankFilter.disabled = commitments.length === 0;
+      commitmentToolFilter.disabled = commitments.length === 0;
 
+      const bank = commitmentBankFilter.value.trim().toLowerCase();
+      const tool = commitmentToolFilter.value;
+      const shown = commitments.filter(record =>
+        (!bank || record.bank.toLowerCase().includes(bank)) && (!tool || record.tool === tool)
+      );
       const [metric, direction] = commitmentSort.value.split("-");
       const key = metric === "rate" ? "interestPercent" : "installmentCents";
       const order = direction === "asc" ? 1 : -1;
-      const sorted = [...commitments].sort((left, right) => order * (left[key] - right[key]));
-      commitmentList.replaceChildren(...sorted.map(record => commitmentRow(record, total)));
+      shown.sort((left, right) => {
+        if (metric === "bank") return left.bank.localeCompare(right.bank, "en-MY", { sensitivity: "base" });
+        return order * (left[key] - right[key]);
+      });
+      commitmentList.replaceChildren(...shown.map(commitmentRow));
+      byId("commitments-footer-label").textContent = bank || tool ? "Total shown" : "Total";
+      byId("commitments-footer-total").textContent = commitmentsLoaded ? money(commitmentSum(shown)) : "—";
+      const empty = byId("commitments-empty");
+      empty.hidden = !commitmentsLoaded || shown.length > 0;
+      empty.textContent = commitments.length ? "No commitments match these filters." : "Add a commitment or import your records.";
     }
 
     function resetCommitmentForm(record = null) {
@@ -1837,7 +1907,10 @@
         syncTrackerSection();
       });
     }
+    for (const tool of commitmentTools) commitmentToolFilter.add(new Option(tool, tool));
     commitmentSort.addEventListener("change", renderCommitments);
+    commitmentBankFilter.addEventListener("input", renderCommitments);
+    commitmentToolFilter.addEventListener("change", renderCommitments);
     byId("commitment-cancel").addEventListener("click", () => {
       if (busy) return;
       resetCommitmentForm();
@@ -2189,11 +2262,9 @@
       }
     });
     window.trackerPlanningContext = {
-      byId, money, formatted, readAmount, today, asDate, dateKey, validDay, newId, element, setStatus,
+      byId, money, formatted, readAmount, today, asDate, validDay, newId, element, setStatus,
       getLedger: () => account?.id ?? null,
-      getExpenses: () => records,
-      getCommitments: () => commitments,
-      expensesAreLoaded: () => loaded
+      getCommitments: () => commitments
     };
   </script>
   <script>
@@ -2208,7 +2279,7 @@
       transfer: "Own-account transfer",
     };
 
-    const emptyBook = () => ({ openings: [], movements: [], loans: [], excludedExpenses: [] });
+    const emptyBook = () => ({ openings: [], movements: [], loans: [] });
 
     function validMonth(value) {
       return /^\d{4}-(0[1-9]|1[0-2])$/.test(value) && value >= "0001-01";
@@ -2228,34 +2299,15 @@
       return result;
     }
 
-    function cashMonth(book, expenses, month, asOf) {
+    function cashMonth(book, month, asOf) {
       const openings = book.openings.filter(entry => entry.month === month);
       const opening = openings.reduce((sum, entry) => safeAdd(sum, entry.cents), 0);
-      const excluded = new Set(book.excludedExpenses);
-      const itemsById = new Map(expenses.map(entry => [entry.id, entry]));
-      const links = new Map(book.movements.filter(entry => entry.expenseId).map(entry => [entry.expenseId, entry]));
       const rows = [];
 
       for (const entry of book.movements) {
         if (!entry.date.startsWith(month + "-")) continue;
-        const matched = entry.expenseId && itemsById.has(entry.expenseId) && !excluded.has(entry.expenseId);
-        const status = matched ? "matched" : entry.expenseId ? "expected" : entry.status;
-        const delta = matched || entry.kind === "transfer" ? 0 : entry.kind === "payment" ? -entry.cents : entry.cents;
-        rows.push({ ...entry, status, delta, label: movementKinds[entry.kind], source: "plan" });
-      }
-      for (const entry of expenses) {
-        if (!entry.date.startsWith(month + "-")) continue;
-        const ignored = excluded.has(entry.id);
-        rows.push({
-          ...entry,
-          name: entry.note.trim() || "Unnamed expense",
-          account: "",
-          status: ignored ? "excluded" : "cleared",
-          delta: ignored ? 0 : -entry.cents,
-          label: "Daily expense",
-          source: "expense",
-          linked: links.has(entry.id),
-        });
+        const delta = entry.kind === "transfer" ? 0 : entry.kind === "payment" ? -entry.cents : entry.cents;
+        rows.push({ ...entry, delta, label: movementKinds[entry.kind] });
       }
 
       rows.sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
@@ -2310,13 +2362,16 @@
 
     const {
       byId, money, formatted, readAmount, today, asDate, validDay, newId, element, setStatus,
-      getLedger, getExpenses, getCommitments, expensesAreLoaded
+      getLedger, getCommitments
     } = window.trackerPlanningContext;
 
     const cashForm = byId("cashflow-form");
     const openingForm = byId("cashflow-opening-form");
     const loanForm = byId("loan-calculator-form");
     const loanDialog = byId("loan-save-dialog");
+    const loanFilter = byId("saved-loans-filter");
+    const loanSort = byId("saved-loans-sort");
+    const installmentsPaidInput = byId("loan-installments-paid");
     const cashStatus = byId("cashflow-status");
     const loanStatus = byId("loan-status");
     const dialogStatus = byId("loan-save-error");
@@ -2345,7 +2400,7 @@
 
     function plainLabel(loan) {
       const tenure = loan.months % 12 === 0 ? loan.months / 12 + " yr" : loan.months + " mo";
-      return money(loan.principal) + " · " + loan.rate / 10000 + "% flat · " + tenure;
+      return money(loan.principal) + " · " + tenure;
     }
 
     function setLedger(id) {
@@ -2358,6 +2413,8 @@
       saving = false;
       error = "";
       month = today().slice(0, 7);
+      loanFilter.value = "";
+      loanSort.value = "saved";
       resetFlow();
       resetOpening();
       newCalculation();
@@ -2503,11 +2560,6 @@
         notice.hidden = !text;
         notice.textContent = text;
       }
-      if (ready && !error && !expensesAreLoaded()) {
-        const notice = byId("cashflow-notice");
-        notice.hidden = false;
-        notice.textContent = "Waiting for Daily Expenses to sync. The totals will update when they load.";
-      }
     }
 
     function updateControls() {
@@ -2542,11 +2594,11 @@
       byId("cashflow-month").value = month;
       byId("cashflow-prev").disabled = !moveMonth(month, -1);
       byId("cashflow-next").disabled = !moveMonth(month, 1);
-      const summary = cashMonth(book, getExpenses(), month, today());
+      const asOf = today();
+      const summary = cashMonth(book, month, asOf);
       const previous = moveMonth(month, -1);
-      const previousSummary = previous ? cashMonth(book, getExpenses(), previous, today()) : null;
-      const canCarry = ready && expensesAreLoaded() && !saving && previous < today().slice(0, 7) &&
-        !summary.openings.length && previousSummary &&
+      const previousSummary = previous ? cashMonth(book, previous, asOf) : null;
+      const canCarry = ready && !saving && previousSummary && previous < asOf.slice(0, 7) && !summary.openings.length &&
         (previousSummary.openings.length || previousSummary.rows.some(row => row.status === "cleared"));
       byId("cashflow-carry").disabled = !canCarry;
       for (const [id, value] of [
@@ -2554,30 +2606,24 @@
         ["cashflow-projected", summary.projected], ["cashflow-lowest", summary.lowest],
       ]) updateNumber(id, ready ? value : null);
 
-      byId("cashflow-lowest-date").textContent = ready ? displayDay(summary.lowestDate) : "";
-      byId("cashflow-month-totals").textContent = ready
+      const hasRecords = summary.openings.length > 0 || summary.rows.length > 0;
+      byId("cashflow-lowest-date").textContent = ready && hasRecords ? displayDay(summary.lowestDate) : "";
+      byId("cashflow-month-totals").textContent = ready && hasRecords
         ? "Projected cash in " + money(summary.incoming) + " · Projected cash out " + money(summary.outgoing)
         : "";
-      const statusLabels = { matched: "Matched", cleared: "Received or paid", expected: "Expected", excluded: "Excluded" };
+      const statusLabels = { cleared: "Received or paid", expected: "Expected" };
       const rows = summary.rows.map(row => {
         const label = element("div");
         label.append(element("div", "plan-line-title", row.name));
         label.append(element("div", "plan-subline", row.account ? row.label + " · " + row.account : row.label));
         const tr = element("tr");
         const actions = cell("", "", "plan-row-actions");
-        if (row.source === "plan") {
-          actions.append(actionButton("Edit", "edit", row.id), actionButton("Remove", "remove", row.id, true));
-        } else if (!row.linked) {
-          const excluded = row.status === "excluded";
-          actions.append(actionButton(excluded ? "Include" : "Exclude", "toggle-expense", row.id));
-        }
-        const effect = row.status === "matched" ? "Counted in expense"
-          : row.status === "excluded" ? "Excluded" : signedMoney(row.delta);
+        actions.append(actionButton("Edit", "edit", row.id), actionButton("Remove", "remove", row.id, true));
         tr.append(
           cell(displayDay(row.date), "Date"),
           cell(label, "", "plan-item-cell"),
           cell(element("span", "plan-state " + row.status, statusLabels[row.status]), "Status"),
-          cell(effect, "Cash change", row.delta < 0 ? "numeric negative" : "numeric"),
+          cell(signedMoney(row.delta), "Cash change", row.delta < 0 ? "numeric negative" : "numeric"),
           cell(signedMoney(row.balance), "Running balance", row.balance < 0 ? "numeric negative" : "numeric"),
           actions
         );
@@ -2596,7 +2642,6 @@
       });
       byId("cashflow-opening-list").replaceChildren(...(ready ? openingRows : []));
       renderCommitmentOptions();
-      renderMatchOptions();
     }
 
     function renderCommitmentOptions(selected = byId("cashflow-commitment").value) {
@@ -2613,22 +2658,6 @@
       select.value = selected;
     }
 
-    function renderMatchOptions(previous = byId("cashflow-match").value) {
-      const group = byId("cashflow-match-field");
-      const select = byId("cashflow-match");
-      const isPayment = byId("cashflow-type").value === "payment";
-      group.hidden = !isPayment;
-      const linked = new Set(book.movements.filter(item => item.id !== editingFlow?.id).map(item => item.expenseId));
-      const excluded = new Set(book.excludedExpenses);
-      const choices = getExpenses().filter(item => (item.date.startsWith(month + "-") || item.id === previous) &&
-        !linked.has(item.id) && !excluded.has(item.id)).sort((a, b) => b.date.localeCompare(a.date));
-      const options = [new Option("No matching expense", "")];
-      for (const item of choices) options.push(new Option(displayDay(item.date) + " · " + (item.note || "Expense") + " · " + money(item.cents), item.id));
-      if (previous && !choices.some(item => item.id === previous)) options.push(new Option("Previously linked expense", previous));
-      select.replaceChildren(...options);
-      select.value = isPayment ? previous : "";
-    }
-
     function resetFlow(record = null) {
       editingFlow = record;
       flowId = record?.id ?? null;
@@ -2640,12 +2669,10 @@
       byId("cashflow-type").value = record?.kind ?? "income";
       byId("cashflow-entry-status").value = record?.status ?? "expected";
       byId("cashflow-account").value = record?.account ?? "";
-      byId("cashflow-match").value = record?.expenseId ?? "";
       byId("cashflow-cancel").hidden = !record;
       byId("cashflow-form-title").textContent = record ? "Edit cash flow" : "Add cash flow";
       byId("cashflow-save").textContent = record ? "Save changes" : "Add cash flow";
       renderCommitmentOptions(record?.commitmentId ?? "");
-      renderMatchOptions(record?.expenseId ?? "");
     }
 
     function resetOpening(record = null) {
@@ -2675,10 +2702,6 @@
     byId("cashflow-next").addEventListener("click", () => setMonth(moveMonth(month, 1) ?? month));
     byId("cashflow-cancel").addEventListener("click", () => resetFlow());
     byId("cashflow-opening-cancel").addEventListener("click", () => resetOpening());
-    byId("cashflow-type").addEventListener("change", () => {
-      if (byId("cashflow-type").value !== "payment") byId("cashflow-match").value = "";
-      renderMatchOptions();
-    });
     byId("cashflow-commitment").addEventListener("change", event => {
       const selected = getCommitments().find(item => item.id === event.target.value);
       if (!selected) return;
@@ -2686,7 +2709,6 @@
       byId("cashflow-money").value = formatted(selected.installmentCents);
       byId("cashflow-type").value = "payment";
       byId("cashflow-entry-status").value = "expected";
-      renderMatchOptions();
     });
 
     cashForm.addEventListener("submit", async event => {
@@ -2699,14 +2721,12 @@
         return;
       }
       const kind = byId("cashflow-type").value;
-      const expenseId = kind === "payment" ? byId("cashflow-match").value || null : null;
       flowId ??= newId();
       const entry = {
         id: flowId, date, name, cents, kind,
         account: byId("cashflow-account").value.trim(),
         status: byId("cashflow-entry-status").value,
         commitmentId: kind === "payment" ? byId("cashflow-commitment").value || null : null,
-        expenseId,
       };
       const previous = editingFlow;
       await change(cashStatus, draft => {
@@ -2743,7 +2763,7 @@
     byId("cashflow-carry").addEventListener("click", () => {
       const previous = moveMonth(month, -1);
       if (!previous || byId("cashflow-carry").disabled) return;
-      const from = cashMonth(book, getExpenses(), previous, today());
+      const from = cashMonth(book, previous, today());
       const actual = from.actual;
       resetOpening();
       byId("cashflow-opening-account").value = "Carried from " + previous;
@@ -2772,13 +2792,6 @@
       const button = event.target.closest("button[data-action]");
       if (!button || saving) return;
       const { action, id } = button.dataset;
-      if (action === "toggle-expense") {
-        const excluded = book.excludedExpenses.includes(id);
-        await change(cashStatus, draft => {
-          draft.excludedExpenses = excluded ? draft.excludedExpenses.filter(item => item !== id) : [...draft.excludedExpenses, id];
-        }, () => setStatus(cashStatus, excluded ? "Expense included." : "Expense excluded from cash flow."));
-        return;
-      }
       const record = book.movements.find(item => item.id === id);
       if (!record) return;
       if (action === "edit") {
@@ -2834,30 +2847,69 @@
       byId("loan-principal").focus();
     }
 
+    function loanComparison(loan) {
+      const result = flatEstimate(loan.principal, loan.rate, loan.months);
+      const installmentsPaid = loan.installmentsPaid ?? 0;
+      let balance = null;
+      if (result) {
+        balance = installmentsPaid >= loan.months ? 0 : Math.max(0, result.total - result.payment * installmentsPaid);
+      }
+      return { ...loan, installmentsPaid, payment: result?.payment, interest: result?.interest, balance };
+    }
+
+    function loanRow(loan) {
+      const row = element("tr");
+      const name = element("div");
+      name.append(element("strong", "", loan.name), element("p", "plan-subline", plainLabel(loan)));
+      const balance = element("div");
+      balance.append(
+        element("strong", "", loan.balance === null ? "—" : money(loan.balance)),
+        element("p", "plan-subline", loan.installmentsPaid + " of " + loan.months + " paid")
+      );
+      const actions = element("div", "plan-row-actions");
+      actions.append(actionButton("Open", "open", loan.id), actionButton("Remove", "remove", loan.id, true));
+      row.append(
+        cell(name, "", "plan-item-cell"),
+        cell(loan.payment === undefined ? "—" : money(loan.payment), "Installment", "numeric"),
+        cell(loan.rate / 10000 + "%", "Interest %", "numeric"),
+        cell(loan.interest === undefined ? "—" : money(loan.interest), "Total interest", "numeric"),
+        cell(balance, "Balance", "numeric"),
+        cell(actions, "", "plan-action-cell")
+      );
+      return row;
+    }
+
     function renderLoans() {
-      byId("saved-loans-empty").hidden = !ready || book.loans.length > 0;
-      const list = [...book.loans].reverse().map(loan => {
-        const row = element("li", "plan-item");
-        const text = element("div");
-        const result = flatEstimate(loan.principal, loan.rate, loan.months);
-        text.append(element("strong", "", loan.name), element("p", "plan-subline", plainLabel(loan)));
-        if (result) text.append(element("p", "plan-subline numeric", money(result.payment) + " per month"));
-        const actions = element("div", "plan-row-actions");
-        actions.append(actionButton("Open", "open", loan.id), actionButton("Remove", "remove", loan.id, true));
-        row.append(text, actions);
-        return row;
+      const filter = loanFilter.value.trim().toLowerCase();
+      const loans = ready ? book.loans.filter(loan => loan.name.toLowerCase().includes(filter)).reverse() : [];
+      const shown = loans.map(loanComparison);
+      const [metric, direction] = loanSort.value.split("-");
+      const order = direction === "asc" ? 1 : -1;
+      if (metric !== "saved") shown.sort((left, right) => {
+        if (metric === "name") return left.name.localeCompare(right.name, "en-MY", { sensitivity: "base" });
+        return order * ((left[metric] ?? 0) - (right[metric] ?? 0));
       });
-      byId("saved-loans-list").replaceChildren(...(ready ? list : []));
+      loanFilter.disabled = !ready || book.loans.length === 0;
+      loanSort.disabled = !ready || book.loans.length < 2;
+      const empty = byId("saved-loans-empty");
+      empty.hidden = !ready || shown.length > 0;
+      empty.textContent = book.loans.length ? "No saved loans match your search." : "Use Save loan to keep a named calculation.";
+      byId("saved-loans-table").hidden = shown.length === 0;
+      byId("saved-loans-list").replaceChildren(...shown.map(loanRow));
     }
 
     loanForm.addEventListener("input", updateLoan);
     loanForm.addEventListener("change", updateLoan);
     loanForm.addEventListener("submit", event => event.preventDefault());
+    loanFilter.addEventListener("input", renderLoans);
+    loanSort.addEventListener("change", renderLoans);
     byId("loan-new").addEventListener("click", newCalculation);
     byId("loan-save").addEventListener("click", () => {
       if (!estimate || !ready || saving) return;
       loanId ??= newId();
       byId("loan-name").value = editingLoan?.name ?? "";
+      installmentsPaidInput.max = String(estimate.months);
+      installmentsPaidInput.value = String(editingLoan?.installmentsPaid ?? 0);
       setStatus(dialogStatus, "");
       loanDialog.showModal();
       byId("loan-name").focus();
@@ -2870,7 +2922,12 @@
         return;
       }
       const { principal, rate, months } = estimate;
-      const loan = { id: loanId, name, principal, rate, months };
+      const installmentsPaid = installmentsPaidInput.value === "" ? 0 : installmentsPaidInput.valueAsNumber;
+      if (!Number.isSafeInteger(installmentsPaid) || installmentsPaid < 0 || installmentsPaid > months) {
+        setStatus(dialogStatus, "Enter a whole number of installments paid between 0 and " + months + ".", true);
+        return;
+      }
+      const loan = { id: loanId, name, principal, rate, months, installmentsPaid };
       const previous = editingLoan;
       await change(dialogStatus, draft => saveItem(draft.loans, loan, previous), () => {
         editingLoan = loan;
