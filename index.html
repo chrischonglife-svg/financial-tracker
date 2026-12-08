@@ -402,8 +402,7 @@
       font-size: inherit;
       font-weight: 700;
     }
-    .loan-layout .table-controls { max-width: 630px; }
-    .loan-layout .plan-subline + .plan-subline { margin-top: 4px; }
+    .loan-layout .table-controls { max-width: 820px; }
 
     @media (min-width: 720px) {
       .loan-layout .loan-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; }
@@ -869,11 +868,14 @@
         <section class="card" aria-labelledby="saved-loans-title">
           <h2 id="saved-loans-title">Saved loans</h2>
           <p class="plan-subline">Saved loans are kept in this browser.</p>
-          <p class="plan-subline">Balance estimates the remaining repayments based on the number of installments paid.</p>
           <div class="table-controls">
             <div class="field">
               <label for="saved-loans-filter">Filter by loan name</label>
               <input class="control" type="search" id="saved-loans-filter" placeholder="e.g. Car loan" disabled>
+            </div>
+            <div class="field">
+              <label for="saved-loans-category-filter">Filter by category</label>
+              <select class="control" id="saved-loans-category-filter" disabled><option value="">All categories</option></select>
             </div>
             <div class="field sort-field">
               <label for="saved-loans-sort">Sort by</label>
@@ -886,8 +888,6 @@
                 <option value="rate-asc">Interest rate · low to high</option>
                 <option value="interest-desc">Total interest · high to low</option>
                 <option value="interest-asc">Total interest · low to high</option>
-                <option value="balance-desc">Balance · high to low</option>
-                <option value="balance-asc">Balance · low to high</option>
               </select>
             </div>
           </div>
@@ -895,7 +895,7 @@
           <div class="plan-table-wrap">
             <table class="plan-table" id="saved-loans-table" aria-labelledby="saved-loans-title" hidden>
               <thead>
-                <tr><th scope="col">Loan name</th><th scope="col">Installment</th><th scope="col">Interest %</th><th scope="col">Total interest</th><th scope="col">Balance</th><th scope="col">Actions</th></tr>
+                <tr><th scope="col">Loan name</th><th scope="col">Category</th><th scope="col">Installment</th><th scope="col">Interest %</th><th scope="col">Total interest</th><th scope="col">Actions</th></tr>
               </thead>
               <tbody id="saved-loans-list"></tbody>
             </table>
@@ -907,7 +907,7 @@
 
   <dialog class="plan-dialog" id="loan-save-dialog" aria-labelledby="loan-save-title">
     <form method="dialog" class="dialog-heading">
-      <h2 id="loan-save-title">Name this loan</h2>
+      <h2 id="loan-save-title">Save loan</h2>
       <button type="submit" class="button quiet icon-button" aria-label="Close">×</button>
     </form>
     <form id="loan-save-form" class="plan-form">
@@ -916,10 +916,17 @@
         <input id="loan-name" class="control" maxlength="160" required placeholder="e.g. Car loan quote">
       </div>
       <div class="field">
-        <label for="loan-installments-paid">Installments paid</label>
-        <input id="loan-installments-paid" class="control numeric" type="number" inputmode="numeric" min="0" step="1" value="0" aria-describedby="loan-installments-help">
-        <p class="plan-subline" id="loan-installments-help">Leave at 0 for a new loan estimate.</p>
+        <label for="loan-category">Category</label>
+        <select class="control" id="loan-category"><option value="">Uncategorized</option></select>
       </div>
+      <details class="plan-inset" id="loan-category-editor">
+        <summary>Add category</summary>
+        <div class="field">
+          <label for="loan-new-category">New category name</label>
+          <input id="loan-new-category" class="control" type="text" maxlength="80">
+        </div>
+        <div class="form-actions"><button id="loan-add-category" class="button" type="button">Add</button></div>
+      </details>
       <div class="dialog-actions"><button type="submit" class="button primary" id="loan-save-confirm">Save loan</button></div>
       <p id="loan-save-error" class="form-status" role="status"></p>
     </form>
@@ -2279,7 +2286,8 @@
       transfer: "Own-account transfer",
     };
 
-    const emptyBook = () => ({ openings: [], movements: [], loans: [] });
+    const defaultLoanCategories = ["Housing Loan", "Car Loan", "Personal Loan", "Credit Card CO", "Credit Card BT"];
+    const emptyBook = () => ({ openings: [], movements: [], loans: [], loanCategories: [] });
 
     function validMonth(value) {
       return /^\d{4}-(0[1-9]|1[0-2])$/.test(value) && value >= "0001-01";
@@ -2370,8 +2378,11 @@
     const loanForm = byId("loan-calculator-form");
     const loanDialog = byId("loan-save-dialog");
     const loanFilter = byId("saved-loans-filter");
+    const loanCategoryFilter = byId("saved-loans-category-filter");
     const loanSort = byId("saved-loans-sort");
-    const installmentsPaidInput = byId("loan-installments-paid");
+    const loanCategory = byId("loan-category");
+    const loanCategoryEditor = byId("loan-category-editor");
+    const newLoanCategoryInput = byId("loan-new-category");
     const cashStatus = byId("cashflow-status");
     const loanStatus = byId("loan-status");
     const dialogStatus = byId("loan-save-error");
@@ -2414,6 +2425,10 @@
       error = "";
       month = today().slice(0, 7);
       loanFilter.value = "";
+      loanCategoryFilter.value = "";
+      loanCategory.value = "";
+      loanCategoryEditor.open = false;
+      newLoanCategoryInput.value = "";
       loanSort.value = "saved";
       resetFlow();
       resetOpening();
@@ -2438,11 +2453,12 @@
       } catch {
         throw new Error("The planning records in this browser could not be read.");
       }
+      const savedBook = { loanCategories: [], ...saved?.book };
       if (!Number.isSafeInteger(saved?.revision) || saved.revision < 0 ||
-          !Object.keys(emptyBook()).every(key => Array.isArray(saved.book?.[key]))) {
+          !Object.keys(emptyBook()).every(key => Array.isArray(savedBook[key]))) {
         throw new Error("The planning records in this browser could not be read.");
       }
-      return saved;
+      return { ...saved, book: savedBook };
     }
 
     async function saveBook(storageKey, expectedRevision, draft) {
@@ -2566,12 +2582,14 @@
       byId("cashflow-save").disabled = !ready || saving;
       byId("cashflow-opening-save").disabled = !ready || saving;
       byId("loan-save").disabled = !ready || saving || !estimate;
-      byId("loan-save-confirm").disabled = !ready || saving;
+      byId("loan-save-confirm").disabled = !ready || saving || loanCategoryEditor.open;
+      byId("loan-add-category").disabled = !ready || saving;
     }
 
     function render() {
       renderNotices();
       renderCash();
+      renderLoanCategoryOptions();
       renderLoans();
       updateControls();
     }
@@ -2847,33 +2865,65 @@
       byId("loan-principal").focus();
     }
 
-    function loanComparison(loan) {
-      const result = flatEstimate(loan.principal, loan.rate, loan.months);
-      const installmentsPaid = loan.installmentsPaid ?? 0;
-      let balance = null;
-      if (result) {
-        balance = installmentsPaid >= loan.months ? 0 : Math.max(0, result.total - result.payment * installmentsPaid);
+    function loanCategories() {
+      const names = [...defaultLoanCategories, ...book.loanCategories, ...book.loans.map(loan => loan.category)];
+      return [...new Set(names.filter(name => typeof name === "string" && name))];
+    }
+
+    function renderLoanCategoryOptions(selected = loanCategory.value) {
+      const categories = loanCategories();
+      const filter = loanCategoryFilter.value;
+      loanCategory.replaceChildren(
+        new Option("Uncategorized", ""),
+        ...categories.map(name => new Option(name, name))
+      );
+      loanCategory.value = categories.includes(selected) ? selected : "";
+      loanCategoryFilter.replaceChildren(
+        new Option("All categories", ""),
+        new Option("Uncategorized", "category:"),
+        ...categories.map(name => new Option(name, "category:" + name))
+      );
+      loanCategoryFilter.value = Array.from(loanCategoryFilter.options).some(option => option.value === filter) ? filter : "";
+    }
+
+    async function addLoanCategory() {
+      if (!ready || saving || !loanCategoryEditor.open) return;
+      const name = newLoanCategoryInput.value.trim();
+      if (!name || name.toLowerCase() === "uncategorized") {
+        setStatus(dialogStatus, name ? "Choose a different category name." : "Enter a category name.", true);
+        return;
       }
-      return { ...loan, installmentsPaid, payment: result?.payment, interest: result?.interest, balance };
+      const existing = loanCategories().find(category => category.toLowerCase() === name.toLowerCase());
+      const choose = category => {
+        loanCategoryEditor.open = false;
+        newLoanCategoryInput.value = "";
+        renderLoanCategoryOptions(category);
+        updateControls();
+        loanCategory.focus();
+      };
+      if (existing) {
+        choose(existing);
+        setStatus(dialogStatus, "Selected “" + existing + "”.");
+        return;
+      }
+      await change(dialogStatus, draft => draft.loanCategories.push(name), () => {
+        choose(name);
+        setStatus(dialogStatus, "Category added.");
+      });
     }
 
     function loanRow(loan) {
       const row = element("tr");
       const name = element("div");
       name.append(element("strong", "", loan.name), element("p", "plan-subline", plainLabel(loan)));
-      const balance = element("div");
-      balance.append(
-        element("strong", "", loan.balance === null ? "—" : money(loan.balance)),
-        element("p", "plan-subline", loan.installmentsPaid + " of " + loan.months + " paid")
-      );
       const actions = element("div", "plan-row-actions");
       actions.append(actionButton("Open", "open", loan.id), actionButton("Remove", "remove", loan.id, true));
       row.append(
         cell(name, "", "plan-item-cell"),
+        cell(loan.category || "Uncategorized", "Category"),
         cell(loan.payment === undefined ? "—" : money(loan.payment), "Installment", "numeric"),
         cell(loan.rate / 10000 + "%", "Interest %", "numeric"),
         cell(loan.interest === undefined ? "—" : money(loan.interest), "Total interest", "numeric"),
-        cell(balance, "Balance", "numeric"),
         cell(actions, "", "plan-action-cell")
       );
       return row;
@@ -2881,8 +2931,14 @@
 
     function renderLoans() {
       const filter = loanFilter.value.trim().toLowerCase();
-      const loans = ready ? book.loans.filter(loan => loan.name.toLowerCase().includes(filter)).reverse() : [];
-      const shown = loans.map(loanComparison);
+      const category = loanCategoryFilter.value;
+      const loans = ready ? book.loans.filter(loan =>
+        loan.name.toLowerCase().includes(filter) && (!category || category === "category:" + (loan.category ?? ""))
+      ).reverse() : [];
+      const shown = loans.map(loan => {
+        const result = flatEstimate(loan.principal, loan.rate, loan.months);
+        return { ...loan, payment: result?.payment, interest: result?.interest };
+      });
       const [metric, direction] = loanSort.value.split("-");
       const order = direction === "asc" ? 1 : -1;
       if (metric !== "saved") shown.sort((left, right) => {
@@ -2890,10 +2946,11 @@
         return order * ((left[metric] ?? 0) - (right[metric] ?? 0));
       });
       loanFilter.disabled = !ready || book.loans.length === 0;
+      loanCategoryFilter.disabled = loanFilter.disabled;
       loanSort.disabled = !ready || book.loans.length < 2;
       const empty = byId("saved-loans-empty");
       empty.hidden = !ready || shown.length > 0;
-      empty.textContent = book.loans.length ? "No saved loans match your search." : "Use Save loan to keep a named calculation.";
+      empty.textContent = book.loans.length ? "No saved loans match your filters." : "Use Save loan to keep a named calculation.";
       byId("saved-loans-table").hidden = shown.length === 0;
       byId("saved-loans-list").replaceChildren(...shown.map(loanRow));
     }
@@ -2902,33 +2959,39 @@
     loanForm.addEventListener("change", updateLoan);
     loanForm.addEventListener("submit", event => event.preventDefault());
     loanFilter.addEventListener("input", renderLoans);
+    loanCategoryFilter.addEventListener("change", renderLoans);
     loanSort.addEventListener("change", renderLoans);
+    loanCategoryEditor.addEventListener("toggle", updateControls);
+    byId("loan-add-category").addEventListener("click", addLoanCategory);
+    newLoanCategoryInput.addEventListener("keydown", event => {
+      if (event.isComposing || event.key !== "Enter") return;
+      event.preventDefault();
+      addLoanCategory();
+    });
     byId("loan-new").addEventListener("click", newCalculation);
     byId("loan-save").addEventListener("click", () => {
       if (!estimate || !ready || saving) return;
       loanId ??= newId();
       byId("loan-name").value = editingLoan?.name ?? "";
-      installmentsPaidInput.max = String(estimate.months);
-      installmentsPaidInput.value = String(editingLoan?.installmentsPaid ?? 0);
+      loanCategoryEditor.open = false;
+      newLoanCategoryInput.value = "";
+      renderLoanCategoryOptions(editingLoan?.category ?? "");
+      updateControls();
       setStatus(dialogStatus, "");
       loanDialog.showModal();
       byId("loan-name").focus();
     });
     byId("loan-save-form").addEventListener("submit", async event => {
       event.preventDefault();
+      if (loanCategoryEditor.open) return;
       const name = byId("loan-name").value.trim();
       if (!estimate || !name) {
         setStatus(dialogStatus, "Enter a name for the loan.", true);
         return;
       }
       const { principal, rate, months } = estimate;
-      const installmentsPaid = installmentsPaidInput.value === "" ? 0 : installmentsPaidInput.valueAsNumber;
-      if (!Number.isSafeInteger(installmentsPaid) || installmentsPaid < 0 || installmentsPaid > months) {
-        setStatus(dialogStatus, "Enter a whole number of installments paid between 0 and " + months + ".", true);
-        return;
-      }
-      const loan = { id: loanId, name, principal, rate, months, installmentsPaid };
       const previous = editingLoan;
+      const loan = { ...previous, id: loanId, name, principal, rate, months, category: loanCategory.value };
       await change(dialogStatus, draft => saveItem(draft.loans, loan, previous), () => {
         editingLoan = loan;
         loanDialog.close();
